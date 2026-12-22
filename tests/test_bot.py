@@ -437,6 +437,17 @@ class Direct(unittest.TestCase):
         def dort(s): h[0] += 7200; vrai(.005)
         with mock.patch("bot.garde.time.sleep", dort), mock.patch("bot.garde.time.monotonic", lambda: h[0]):
             self.bot.battement = 0; garde.surveille_blocage(self.bot, 600, sorties.append, 30); vrai(.1); self.assertEqual(sorties, []); garde.time.sleep = lambda s: vrai(9)
+    def test_economie(self):
+        from bot import economie as E, carnet, journal
+        csv_ = b'"Time Period","RIFLGFCY02_N.B","RIFLGFCY10_N.B"\n' + b"".join(f"2026-11-{j:02},{4 + j / 100},{5}\n".encode() for j in range(1, 23)) + b"2026-11-23,ND,\n"
+        t = E.lit_taux(csv_); self.assertEqual(t["2"][-1], ("2026-11-22", 4.22)); self.assertEqual(E.ligne("taux2", t["2"])["mois"], .2)
+        self.assertEqual(E.lit_reel(b"<td>10-year</td><td>5.02</td><b>Inflation indexed</b><td>5-year</td><td>2.73</td><th>10-year</th><td>&nbsp;2.77&nbsp;</td><td>2.87</td><td>20-year</td><td>3.1</td>"), 2.87)
+        self.assertEqual(E.lit_dollar(b"<th> 2-JAN-06</th><td> 101.4155 </td>"), [("2006-01-02", 101.4155)])
+        x = dict(t=1, lignes=[E.ligne("taux2", t["2"])], ko=[]); self.assertEqual(E.texte(x["lignes"][0]), "4,22 %, +0,20 point en un mois")
+        b = self.bot; b.chiffres = lambda: x; self.assertEqual(b.lire_economie(), 21600); self.cycle(b); json.dumps(b.etat()); self.assertTrue(b.pf.pos)
+        for p in b.pf.pos.values(): self.assertEqual(p["ctx"]["eco"], {"taux2": [4.22, .2]}); self.assertIn("4,22 %", carnet.eco(p["ctx"]["eco"])[0])
+        b.chiffres = mock.Mock(side_effect=OSError); self.assertEqual(b.lire_economie(), 900); self.assertEqual(b.eco, x)            # une panne garde les derniers chiffres
+        b.chiffres = lambda: dict(t=2, lignes=[E.ligne("dollar", [("2026-11-20", 125.0)])], ko=["taux"]); self.assertEqual(b.lire_economie(), 900); self.assertEqual({y["id"] for y in b.eco["lignes"]}, {"dollar", "taux2"})
     def test_memoire(self):
         from bot import memoire
         def lot(r, n): return [dict(sym="BTCUSDT", qte=1, ctx=dict(agite=.5), r=r)] * n

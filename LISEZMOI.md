@@ -56,7 +56,11 @@ Sur la page « Le bot », le simulateur rejoue un versement chaque jour, à part
 ## Le graphique
 La page « Graphique » montre en temps réel ce que le bot voit : bougies, tendances, supports et résistances, et ses paris. Tu peux tracer des lignes, des niveaux et des zones de couleur. Tes tracés restent sur l'appareil où tu les fais.
 
+## L'économie en chiffres
+Le bot lit toutes les 6 heures le dollar, le taux américain à 2 ans, le taux réel à 10 ans, l'inflation attendue (Réserve fédérale) et l'humeur des cryptos (alternative.me). Sans compte ni clé. Ces chiffres sont affichés, écrits dans le carnet et notés avec chaque pari, mais ne décident pas.
+
 ## Idées testées et rejetées
+- Éviter les paris contre le dollar, les taux ou l'humeur du marché : la meilleure règle avant 2023 (taux à 2 ans) passait de +56 % à +66 %, mais depuis 2023 elle donne +48 % contre +61 %. `python3 outils/test_economie.py` refait ce test avec les données officielles.
 - Décider avec les supports, les résistances, les cassures, les canaux ou les figures de bougies : moins de gain que le bot actuel dans les 6 cas. `python3 outils/test_graphique.py` refait ce test.
 - Réduire la mise quand des paris semblables ont perdu : moins de gain dans presque tous les réglages, avant et après 2023. À l'école : Mémoire. `python3 outils/test_memoire.py` refait ce test.
 - Miser plus quand le marché est calme : plus de gain, mais la pire chute dépasse 10 %. À l'école : Calme.

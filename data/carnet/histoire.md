@@ -25,6 +25,7 @@ Ce que nous avons construit, et pourquoi. Claude complète cette page à chaque 
 - **Version 8 : l'élève Mixte**, qui garde une part et confie le reste au bot.
 - **Version 9 : le simulateur de petites sommes et le feu vert**, pour savoir si et quand passer au réel.
 - **Version 11 : la page Graphique**, avec des outils pour dessiner, et une connexion plus solide quand tu quittes la page puis reviens.
+- **Version 12 : l'économie en chiffres.** Dollar, taux, inflation attendue et humeur des cryptos, notés avec chaque pari.
 
 ## Avec 10 $ par jour
 - Sur un an, tu verses 3 650 $. Dans le cas du milieu, le bot en fait environ 3 810 $. Une fois sur dix, il ne rapporte presque rien. Le pire départ perd 4 %.
@@ -45,4 +46,5 @@ Dans le test, 10 000 $ deviennent 25 178 $ avec le bot, et 43 227 $ en achetant 
 - **Le levier ne crée pas de gain.** À risque égal, il ne change rien. En doublant la mise, la pire chute passe à 14 %.
 - **Réduire la mise après des pertes** baisse le plus souvent les gains, car on rate une partie des gros gagnants.
 - **Les lignes des graphiques n'aident pas le bot.** Depuis 2023 : +61 % pour lui, +47 % s'il évite les résistances, +20 % avec les cassures, −6 % avec les rebonds. Il suit déjà les bougies et les tendances, ça suffit.
+- **Les chiffres de l'économie expliquent, mais ne prédisent pas assez.** Éviter les paris contre les taux aidait avant 2023 (+66 % contre +56 %), puis a fait moins bien depuis (+48 % contre +61 %). Je les note pour comprendre chaque pari, sans les laisser décider.
 - **Un bon test ne promet rien.** Seuls les mois en direct le diront.

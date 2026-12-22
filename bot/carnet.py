@@ -2,7 +2,7 @@
 Le bot n'écrit que sa partie : tout ce qui suit « ## Tes notes » appartient à l'utilisateur et n'est jamais modifié."""
 import datetime as dt, json, os, threading, time
 from pathlib import Path
-from . import journal, maj, memoire
+from . import economie, journal, maj, memoire
 from .annonces import FRANCE, duree, nb, nom, pct, signe, usd
 DOSSIER = Path(__file__).resolve().parent.parent / "Carnet Obsidian"
 NOTES = "## Tes notes"
@@ -28,7 +28,12 @@ def contexte(c):
     return ["- Les 3 tendances (20, 50 et 100 jours) étaient d'accord.",
             f"- Marché {'agité' if c['agite'] > 1 else 'calme'} : ses mouvements valaient {nb(c['agite'], 1)} fois ceux des 100 derniers jours.",
             f"- Risque de l'actualité mondiale : {round(c['actu'])} sur 100" + (", donc mise divisée par deux." if c["actu"] >= 45 else "."),
-            f"- Le cours était déjà à {nb(c['elan'], 0)} mouvements moyens de sa tendance de 100 jours."]
+            f"- Le cours était déjà à {nb(c['elan'], 0)} mouvements moyens de sa tendance de 100 jours."] + eco(c.get("eco"))
+
+def eco(e):
+    """L'économie au moment du pari. Pour comprendre après coup : elle n'a pas compté dans la décision."""
+    if not e: return []
+    return ["- Économie ce jour-là : " + " ; ".join(f"{economie.MOTS[k][0].lower()} {economie.texte(dict(id=k, v=v, mois=m))}" for k, (v, m) in e.items() if k in economie.MOTS) + ". Noté, mais sans effet sur la décision."]
 
 def note(pf, s, t0, faits, passe):
     p = pf.pos.get(s); p = p if p and p["t"] == t0 else None

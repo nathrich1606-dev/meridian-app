@@ -1,7 +1,7 @@
 """Les pages de suivi du carnet : un journal par jour, un bilan par semaine, une fiche par marché, et une page à copier pour Claude."""
 import datetime as dt, json, os, re
 from pathlib import Path
-from . import feuvert, memoire
+from . import economie, feuvert, memoire
 from .annonces import FRANCE, duree, nb, nom, pct, signe, usd
 from .ecole import ELEVES
 from .strategie import BARRE
@@ -64,6 +64,7 @@ def page_jour(bot, j, info, titre, debut, fin):
     else:
         L.append(f"- Risque mondial : entre {info['rmin']} et {info['rmax']} sur 100." + (" Au-dessus de 45, je divise mes mises par deux." if info["rmax"] >= 45 else ""))
         if info.get("peur") is not None: L.append(f"- Humeur du marché crypto : {info['peur']} sur 100 (0 : peur, 100 : euphorie).")
+        if info.get("eco"): L += [f"- {x}." for x in info["eco"]]
         L += [f"- {x['titre']} ({'[' + x['source'] + '](' + x['lien'] + ')' if x['lien'] else x['source']})" for x in info.get("infos", [])]
     return "\n".join(L + ["", "## Ce que j'en retiens", *retenir(tr, o, coupures(bot, debut, fin), dec)]) + "\n"
 
@@ -104,6 +105,7 @@ def page_claude(bot, version, titre, remarques):
          f"- Marchés : {', '.join(nom(s) for s in bot.syms)}. Paris à la baisse : {'oui' if bot.baisse else 'non'}. État : {pf.etat}.", f"- Capital au {date(t):%d/%m/%Y à %Hh} : {usd(c)} ({pct(c / pf.depart - 1)} depuis le début). Pire chute : {nb(bot.pire * 100, 1)} %.", f"- Coupures sur 7 jours : {duree(coupures(bot, t - 7 * 86400, t))}.", "", "## Paris ouverts"]
     L += [f"- {titre(s, p, p['t'])} : entrée {usd(p['entree'])}, stop {usd(p['stop'])}, mise {usd(abs(p['cout']))}." for s, p in pf.pos.items()] or ["Aucun."]
     f = feuvert.feu(bot); L += ["", "## Feu vert pour le réel", f"**{f['titre']}.** {f['texte']}"] + [f"- {'Rempli' if ok else 'À mesurer' if ok is None else 'Pas encore'} : {a}" for a, ok, _ in f["points"]]
+    if bot.eco: L += ["", "## L'économie", *[f"- {x['nom']} : {economie.texte(x)} (au {dt.date.fromisoformat(x['jour']):%d/%m})." for x in bot.eco["lignes"]]]
     L += ["", "## Trades terminés (40 derniers)"] + ([f"- {titre(x['sym'], x, x['t0'])} : {signe(x['gain'])}, {memoire.nb(x['r']) if x.get('r') is not None else '?'} fois le risque, {memoire.cause(x)[0].lower()}." for x in pf.trades[-40:]] or ["Aucun."])
     L += ["", "## Décisions des 7 derniers jours"]
     for s in dict.fromkeys(x["sym"] for x in sept): L += [f"- {nom(s)}, {date(a['t']):%d/%m %Hh} à {date(b['t']):%d/%m %Hh} : {b['action'].lower()}." for a, b in suites([dict(x, raison="") for x in sept if x["sym"] == s])]
@@ -124,6 +126,7 @@ class Suivi:
         for j in {cle(a["t"])} | {k for k in self.d["jours"] if k == cle(a["t"] - 86400)}:
             i = self.d["jours"].setdefault(j, dict(infos=[]))
             if j == cle(a["t"]): i["rmin"], i["rmax"], i["peur"] = min(i.get("rmin", 100), a["risque"]), max(i.get("rmax", 0), a["risque"]), a["peur"]
+            if j == cle(a["t"]) and self.bot.eco: i["eco"] = [f"{x['nom']} : {economie.texte(x)}" for x in self.bot.eco["lignes"]]
             neufs = {x["titre"]: x for x in i["infos"]}
             for x in a["articles"]:
                 if x["pts"] > 0 and cle(x["t"]) == j: neufs.setdefault(propre(x["titre"]), dict(titre=propre(x["titre"]), source=x["source"], lien=x["lien"] if re.fullmatch(r"https://[\w./?=&%~+:@,;-]+", x["lien"]) else "", pts=x["pts"]))

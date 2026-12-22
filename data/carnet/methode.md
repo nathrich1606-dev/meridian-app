@@ -23,6 +23,9 @@
 - 1 % du capital au maximum par trade, 0,5 % à la baisse. Un saut brutal du cours peut faire perdre plus.
 - Mise divisée par deux quand le risque de l'actualité atteint 45 sur 100.
 
+## Ce que je note sans m'en servir pour décider
+Le dollar, les taux, l'inflation attendue et l'humeur des cryptos au moment de chaque pari. Avec assez de paris, on pourra voir si mes pertes arrivent plus souvent dans une certaine situation.
+
 ## À quoi me sert ma mémoire
 Je relis les paris semblables et je note ce qu'ils disent, mais ils **ne changent pas la mise** du bot principal : dans le test, cette règle faisait le plus souvent baisser les gains. L'élève Mémoire, lui, l'applique en direct. S'il fait mieux pendant des mois, tu pourras décider de l'adopter.
 

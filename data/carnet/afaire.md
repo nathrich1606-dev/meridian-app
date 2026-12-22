@@ -11,6 +11,7 @@ Claude met cette page à jour à chaque version. Tu peux ajouter tes idées en b
 ## Pour Claude
 - Lire les résultats en direct et corriger ce qui doit l'être.
 - Suivre l'élève Mixte pendant plusieurs mois, puis te dire si la part gardée vaut le risque en plus.
+- Après 30 paris terminés en direct : comparer les gagnés et les perdus selon le dollar et les taux.
 - Arrêter la copie de secours sur GitHub après une à deux semaines sans problème sur le PC.
 
 ## Avant de mettre ton propre argent

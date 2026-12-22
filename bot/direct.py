@@ -1,7 +1,7 @@
 """Le bot en direct, avec de l'argent FICTIF. Ce fichier ne contient aucun moyen de passer un ordre réel."""
 import json, math, os, threading, time
 from pathlib import Path
-from . import actualite, feuvert, marche, memoire
+from . import actualite, calendrier, economie, feuvert, marche, memoire
 from .ecole import Ecole
 from .strategie import BARRE, FRAIS, GLISSE, MARCHES, MARGES, OR, NORMAL, PRINCIPAL, SYMS, Indicateurs, Portefeuille
 
@@ -10,7 +10,8 @@ ABSENCE = 300      # au-delà de 5 min sans lecture, le bot était absent
 FICHIER = Path(__file__).resolve().parent.parent / "data" / "portefeuille.json"
 
 class Bot:
-    def __init__(self, fichier=FICHIER, marche=marche, collecte=actualite.collecte, horloge=time.time, marches="tout"):
+    def __init__(self, fichier=FICHIER, marche=marche, collecte=actualite.collecte, horloge=time.time, marches="tout", chiffres=economie.lit):
+        self.chiffres, self.eco = chiffres, None
         self.marches, self.absence, self.baisse = marches, ABSENCE, True
         self.f, self.marche, self.collecte, self.h = Path(fichier), marche, collecte, horloge
         self.verrou = threading.RLock()
@@ -126,15 +127,28 @@ class Bot:
                 if self.derniere.get(s) != fin:
                     # Un marché retiré n'est plus acheté, mais sa position reste surveillée jusqu'à la vente.
                     relu = self.relit(s, ind)
+                    avant = s in self.pf.pos
                     if s in self.syms or s in self.pf.pos: act, exp = self.pf.decide(s, ind, t, self.risque(s), self.pf.prix[s], PRINCIPAL if self.baisse else NORMAL)
                     else: act, exp = "ATTENDRE", "Marché ajouté : première décision à la prochaine clôture, sous 4 heures."
+                    if not avant and self.eco and (p := self.pf.pos.get(s)) and p.get("ctx"): p["ctx"]["eco"] = economie.resume(self.eco)      # noté avec le pari, sans effet sur la mise
                     self.derniere[s] = fin
                     self.journal.append(dict(t=fin, sym=s, action=act, raison=exp, relu=relu)); self.journal = self.journal[-500:]
                     self.sauve()
                 j = next((x for x in reversed(self.journal) if x["sym"] == s), {})
                 self.vues[s] = dict(ma=ind.moyennes, sc=ind.score, h=list(ind.hausse), a=j.get("action", "ATTENDRE"), r=j.get("raison", ""), serie=ligne[-540:])
 
+    def lire_economie(self):
+        """Une panne garde les derniers chiffres connus. Renvoie l'attente avant la prochaine lecture."""
+        try: e = self.chiffres()
+        except Exception: return 900
+        with self.verrou:
+            neufs = {x["id"] for x in e["lignes"]}; e["lignes"] += [x for x in (self.eco or {}).get("lignes", []) if x["id"] not in neufs]; self.eco = e
+        return 900 if e["ko"] else 6 * 3600
+
     def tourne(self):
+        def economie_():
+            while True: time.sleep(self.lire_economie())
+        threading.Thread(target=economie_, daemon=True).start()
         def boucle(f, pause):
             while True:
                 if f == self._cycle: self.battement = time.monotonic()
@@ -206,7 +220,7 @@ class Bot:
         with self.verrou:
             pf, pas = self.pf, max(1, len(self.courbe) // 1200)
             allege = self.courbe[:-1:pas] + self.courbe[-1:]   # moins de données envoyées au téléphone
-            return dict(sante=self.sante(), feu=feuvert.feu(self), actif_s=self.actif_s, pire=self.pire, alerte=self.alerte, gagnants=sum(x["gain"] > 0 for x in pf.trades), gains=sum(x["gain"] for x in pf.trades),
+            return dict(eco=self.eco, annonces=calendrier.prochaines(int(self.h()), 45)[:4], sante=self.sante(), feu=feuvert.feu(self), actif_s=self.actif_s, pire=self.pire, alerte=self.alerte, gagnants=sum(x["gain"] > 0 for x in pf.trades), gains=sum(x["gain"] for x in pf.trades),
                 nt=sum(not x["partiel"] for x in pf.trades), mode="direct", t=int(self.h()), maj=self.maj, erreur=self.erreur, etat=pf.etat, v=pf.valeur(), depart=pf.depart, sommet=pf.sommet,
                 cash=pf.cash, debut=self.debut, courbe=allege, risque=self.actu["risque"], actu={**self.actu, "articles": self.actu["articles"][:80]},
                 m={s: dict(v, p=pf.prix.get(s), pos=pf.pos.get(s)) for s, v in self.vues.items() if s in self.visibles}, marches=self.marches, baisse=self.baisse, expo=pf.exposition() / pf.valeur(), risque_or=self.actu["risque_or"],
