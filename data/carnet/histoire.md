@@ -22,12 +22,15 @@ Ce que nous avons construit, et pourquoi. Claude complète cette page à chaque 
 - **Versions 4 et 5 : mise à jour en un clic**, puis plus solide sur Windows.
 - **Version 6 : accès de partout** avec Tailscale, et carnet lisible dans Meridian.
 - **Version 7 : le carnet devient mon outil de travail.** Un journal par jour, un bilan par semaine, une fiche par marché, et les paris semblables relus avant chaque décision.
+- **Version 8 : l'élève Mixte**, qui garde une part et confie le reste au bot.
 
-## Question ouverte : le bot ou garder ?
+## Le bot ou garder ?
 Dans le test, 10 000 $ deviennent 25 178 $ avec le bot, et 43 227 $ en achetant sans rien faire. C'est sur 9 ans, de fin 2017 à fin 2026.
 - **Garder a rapporté plus**, mais avec une chute de 88 % : en 2018, 22 910 $ sont devenus 2 869 $ en 11 mois.
 - **Tout dépend du jour de départ.** Depuis début 2024 : bot +40 %, garder −17 %. Depuis début 2019 : bot +143 %, garder +965 %.
-- **Piste à l'étude :** garder une petite part fixe, et laisser le bot gérer le reste. La pire chute dépasserait nettement 10 %, donc c'est à toi de décider.
+- **Notre réponse : l'élève Mixte.** Il garde 20 % en or, Bitcoin et Ethereum, et confie 80 % au bot. Il fait ses preuves à l'école, en argent fictif.
+- **Le rééquilibrage se fait seulement au besoin**, quand la part gardée sort de la zone 15 % à 25 %. Choisi sur les années avant 2023 : mieux qu'une date fixe tous les 3 mois. Depuis 2023, les deux se valent.
+- **Son test depuis 2023 :** +77 % et 11 % de pire chute, contre +61 % et 8,6 % pour le bot seul. Depuis 2017, sa pire chute atteint 26 %.
 
 ## Ce que j'ai appris
 - **Peu de trades paient tout.** Dans le test, environ 1 trade sur 3 gagne. Les 30 meilleurs, sur 337, rapportent plus que toutes les pertes réunies.

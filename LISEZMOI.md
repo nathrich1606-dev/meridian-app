@@ -48,7 +48,7 @@ Pour agir sur le bot : onglet Actions, « Meridian », « Run workflow », puis 
 Sur la page « Le bot » : or seul, or, Bitcoin et Ethereum (réglage de départ, jusqu'à 3 ordres à la fois), ou cryptos. Si tu changes, une position déjà ouverte reste surveillée jusqu'à sa vente. L'or est suivi par PAX Gold (PAXG), un jeton adossé à une once d'or.
 
 ## L'école
-Onze élèves tradent en même temps que le bot principal, chacun avec 10 000 $ fictifs et sa stratégie, jusqu'à 10 marchés à la fois. L'un utilise un levier, un autre ajoute Solana, un autre ne parie qu'à la hausse. Ils tournent tant que Meridian est lancé. Aucun n'est promu tout seul. `python3 outils/entrainement.py` refait tout l'entraînement sur le passé (il télécharge les données la première fois).
+Douze élèves tradent en même temps que le bot principal, chacun avec 10 000 $ fictifs et sa stratégie, jusqu'à 10 marchés à la fois. L'un utilise un levier, un autre ajoute Solana, un autre ne parie qu'à la hausse. Ils tournent tant que Meridian est lancé. Aucun n'est promu tout seul. `python3 outils/entrainement.py` refait tout l'entraînement sur le passé (il télécharge les données la première fois).
 
 ## Idées testées et rejetées
 - Réduire la mise quand des paris semblables ont perdu : moins de gain dans presque tous les réglages, avant et après 2023. À l'école : Mémoire. `python3 outils/test_memoire.py` refait ce test.

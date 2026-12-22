@@ -40,7 +40,7 @@ def point(bot):
     return "\n".join(L) + "\n"
 
 def valeur_ref(bot): return sum(q * bot.pf.prix[s] for s, q in (bot.ref or {}).items())
-def photo(bot): return dict(t=int(bot.h()), v=bot.pf.valeur(), ref=valeur_ref(bot), eleves={k: e.pf.valeur() for k, e in bot.ecole.eleves.items()})
+def photo(bot): return dict(t=int(bot.h()), v=bot.pf.valeur(), ref=valeur_ref(bot), eleves={k: e.valeur() for k, e in bot.ecole.eleves.items()})
 
 def alertes(bot, n_ordres, n_trades, etat_avant, relance="Pour le relancer : onglet Actions, Meridian, Run workflow, « relancer ».", sauvegarde=True):
     """Ce qui s'est passé depuis le dernier passage, sur le bot principal. Liste vide = rien à dire."""

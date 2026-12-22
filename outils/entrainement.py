@@ -5,7 +5,8 @@ from pathlib import Path
 sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(Path(__file__).resolve().parent)]
 import telecharger_historique as T
 from bot import historique as H, strategie as S
-from bot.ecole import ELEVES, PLUS
+from bot.ecole import ELEVES, PART, PLUS
+from bot.mixte import melange
 AUTRES = PLUS + ("EOSUSDT", "NEOUSDT")     # EOS a disparu de Binance, NEO a perdu 99 % : on garde aussi les perdants
 CACHE = H.DATA / "entrainement.pkl"
 COUPE = int(dt.datetime(2023, 1, 1, tzinfo=dt.UTC).timestamp())
@@ -26,6 +27,9 @@ def donnees():
 
 def init():
     global D; D = donnees()
+def mixte(part):
+    """Le test d'un élève qui garde une part du capital."""
+    _, c, h, *_ = H.simule(COUPE, donnees={s: D[s] for s in S.SYMS}, syms=S.SYMS, regles=S.PRINCIPAL); return H.mesures(melange(c, h, part)[0])
 def essai(a):
     syms, r, depuis = a; pf, c, h, ar, _ = H.simule(depuis, donnees={s: D[s] for s in syms}, syms=syms, regles=r)
     return a, list({t // 86400: v for t, v in c}.items()), len(pf.trades), len(ar), H.mesures(c)
@@ -44,7 +48,7 @@ def main():
         for y in range(2020, dt.date.today().year + 1):
             annuel += rend(max(R, key=lambda x: bilan(rend(x[1], 0, JOUR(y)))["sharpe"])[1], JOUR(y), JOUR(y + 1))
         E = [(e[2], e[3], COUPE) for e in ELEVES.values()] + [(S.SYMS, S.PRINCIPAL, COUPE)]
-        res = list(ex.map(essai, E))
+        res = list(ex.map(essai, E)); res = [(*r[:4], ex.submit(mixte, PART[k]).result()) if k in PART else r for k, r in zip([*ELEVES, "principal"], res)]
     out = dict(depuis=COUPE, essais=len(L), annuel=bilan(annuel), fixe=bilan(rend(fixe[1], JOUR(2020), 10**6)),
                eleves=[dict(id=k, nom=n, desc=d, **{c: r[4][c] for c in ("total", "pire")}, trades=r[2], arrets=r[3]) for k, (n, d), r in zip([*ELEVES, "principal"], [e[:2] for e in ELEVES.values()] + [("Bot principal", "Or, Bitcoin et Ethereum, à la hausse, et à la baisse avec prudence")], res)])
     (H.DATA / "ecole.json").write_text(json.dumps(out)); print(json.dumps(out, indent=1, ensure_ascii=False))

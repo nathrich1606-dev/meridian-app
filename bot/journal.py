@@ -86,12 +86,16 @@ def page_marche(bot, s, vieux, titre):
     ch = [y for x, y in zip([{}] + dec, dec) if x.get("action") != y["action"]][-15:]
     return "\n".join(L + ["", "## Mes derniers changements d'avis", *[f"- {date(x['t']):%d/%m/%Y à %Hh} : {x['action'].lower()}. {x['raison']}" for x in ch[::-1]]]) + "\n"
 
+def valeur_eleve(bot, e):
+    """Résultat total à la dernière décision, paris ouverts et part gardée compris."""
+    t = max(bot.derniere.values(), default=0) + 3600; return next((v for x, v in reversed(e.courbe) if x <= t), e.courbe[0][1] if e.courbe else 1e4) / 1e4 - 1
+
 def page_ecole(bot):
     try: test = {e["id"]: e for e in json.loads((DATA / "ecole.json").read_text(encoding="utf-8"))["eleves"]}
     except (OSError, ValueError, KeyError): test = {}
     L = ["# L'école", "", "[[Accueil]] · [[Leçons]]", "", "Chaque élève suit les mêmes cours que le bot principal avec un réglage différent. Aucun ne le remplace tout seul : il faut des mois de résultats, et c'est toi qui décides.", "", "| Élève | Son idée | Test 2023-2026 | Pire chute du test | Trades terminés en direct | Résultat en direct |", "|---|---|---|---|---|---|"]
     for k, e in bot.ecole.eleves.items():
-        t = test.get(k); r = e.pf.trades; L.append(f"| {ELEVES[k][0]} | {t['desc'] if t else '–'} | {pct(t['total']) if t else '–'} | {nb(t['pire'] * 100, 1) + ' %' if t else '–'} | {sum(not x['partiel'] for x in r)} | {signe(sum(x['gain'] for x in r))} |")
+        t = test.get(k); r = e.pf.trades; L.append(f"| {ELEVES[k][0]} | {t['desc'] if t else '–'} | {pct(t['total']) if t else '–'} | {nb(t['pire'] * 100, 1) + ' %' if t else '–'} | {sum(not x['partiel'] for x in r)} | {pct(valeur_eleve(bot, e))} |")
     return "\n".join(L) + "\n"
 
 def page_claude(bot, version, titre, remarques):
@@ -102,7 +106,7 @@ def page_claude(bot, version, titre, remarques):
     L += ["", "## Trades terminés (40 derniers)"] + ([f"- {titre(x['sym'], x, x['t0'])} : {signe(x['gain'])}, {memoire.nb(x['r']) if x.get('r') is not None else '?'} fois le risque, {memoire.cause(x)[0].lower()}." for x in pf.trades[-40:]] or ["Aucun."])
     L += ["", "## Décisions des 7 derniers jours"]
     for s in dict.fromkeys(x["sym"] for x in sept): L += [f"- {nom(s)}, {date(a['t']):%d/%m %Hh} à {date(b['t']):%d/%m %Hh} : {b['action'].lower()}." for a, b in suites([dict(x, raison="") for x in sept if x["sym"] == s])]
-    L += ["", "## École", *[f"- {ELEVES[k][0]} : {pl(sum(not x['partiel'] for x in e.pf.trades), 'trade')}, {signe(sum(x['gain'] for x in e.pf.trades))}." for k, e in bot.ecole.eleves.items()]]
+    L += ["", "## École", *[f"- {ELEVES[k][0]} : {pl(sum(not x['partiel'] for x in e.pf.trades), 'trade')}, {pct(valeur_eleve(bot, e))}" + (f", {pl(len(e.eq), 'rééquilibrage')}" if e.part else "") + "." for k, e in bot.ecole.eleves.items()]]
     return "\n".join(L + ["", "## Ce que tu as écrit dans tes notes", *(remarques or ["Rien pour l'instant."])]) + "\n"
 
 class Suivi:

@@ -390,6 +390,19 @@ class Direct(unittest.TestCase):
         self.t += 3 * 86400; self.bot.actu["articles"] = []; c = Carnet(self.bot, d); c.tout(); fini = c.lit(j); self.assertIn("Krach", fini)      # relancé plus tard : rien n'est perdu
         self.bot.journal = self.bot.journal[1:]; c.tout(); self.assertEqual(c.lit(j), fini)                                                     # une page terminée ne bouge plus
         self.assertTrue(all("relu" in x for x in self.bot.journal))
+    def test_eleve_mixte(self):
+        from bot.ecole import Eleve
+        from bot import mixte
+        e = Eleve(part=.2); self.assertAlmostEqual(e.valeur(), 10000); b = dict.fromkeys(SYMS, 100.0); e.pf.prix.update(b)
+        self.assertTrue(e.equilibre(SYMS, b, 1)); self.assertAlmostEqual(e.valeur(), 10000 - 2000 * mixte.COUT); self.assertFalse(e.equilibre(SYMS, b, 2)); self.assertFalse(e.eq)
+        for p, sens in ((150.0, -1), (60.0, 1)):                         # trop monté : on vend un peu ; trop baissé : on rachète
+            b = dict.fromkeys(SYMS, p); e.pf.prix.update(b); v, ch = e.valeur(), e.pf.baisse(); self.assertTrue(e.equilibre(SYMS, b, 3)); self.assertEqual(e.eq[-1][1] > 0, sens > 0)
+            self.assertAlmostEqual(e.gardee() / e.valeur(), .2, delta=.001); self.assertLess(v - e.valeur(), 3); self.assertGreaterEqual(v, e.valeur()); self.assertAlmostEqual(e.pf.baisse(), ch, places=6)
+        e.pf.cash = 5; e.pf.pos["BTCUSDT"] = dict(qte=100, entree=60.0); e.garde = {s: q / 3 for s, q in e.garde.items()}; self.assertFalse(e.equilibre(SYMS, b, 4))      # pas d'argent libre : on attend
+        self.assertFalse(e.equilibre(SYMS, {OR: 60.0}, 5)); x = Eleve(json.loads(json.dumps(e.to_dict())), .2); self.assertAlmostEqual(x.valeur(), e.valeur())
+        self.bot.lire_actualite(); self.bot._cycle(); m = next(x for x in self.bot.ecole.etat()["eleves"] if x["id"] == "mixte"); self.assertEqual(len(m["garde"]), 3); self.assertAlmostEqual(m["v"], 10000, delta=40)
+        self.assertAlmostEqual(self.nouveau().ecole.eleves["mixte"].valeur(), m["v"], delta=.01)
+        c = [(k * BARRE, 100 + k) for k in range(50)]; self.assertAlmostEqual(mixte.melange(c, c, .2)[0][-1][1], 149 * (1 - .2 * mixte.COUT), places=6)
     def test_memoire(self):
         from bot import memoire
         def lot(r, n): return [dict(sym="BTCUSDT", qte=1, ctx=dict(agite=.5), r=r)] * n
