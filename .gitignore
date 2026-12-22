@@ -3,6 +3,7 @@ __pycache__/
 *.pkl
 data/portefeuille*
 data/ecole-*
+data/carnet-*
 data/abime-*
 data/cle-telephone.txt
 data/alertes-telephone*

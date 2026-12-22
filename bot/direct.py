@@ -1,7 +1,7 @@
 """Le bot en direct, avec de l'argent FICTIF. Ce fichier ne contient aucun moyen de passer un ordre réel."""
 import json, math, os, threading, time
 from pathlib import Path
-from . import actualite, marche
+from . import actualite, marche, memoire
 from .ecole import Ecole
 from .strategie import BARRE, FRAIS, GLISSE, MARCHES, MARGES, OR, NORMAL, PRINCIPAL, SYMS, Indicateurs, Portefeuille
 
@@ -19,7 +19,7 @@ class Bot:
         self.neuf()
         self.alerte = None
         self.charge()
-        self.battement, self.alertes = time.monotonic(), None
+        self.battement, self.alertes, self.souvenirs = time.monotonic(), None, memoire.anciens()
         self.ecole = Ecole(self.f.with_name("ecole-" + self.f.name), marche)
 
     def charge(self):
@@ -104,6 +104,11 @@ class Bot:
                 self.sauve()
             return True
 
+    def relit(self, s, ind):
+        """Avant de décider, relit les paris semblables. C'est noté au carnet ; seul l'élève Mémoire change sa mise."""
+        p = self.pf.pos.get(s); hausse = p["qte"] > 0 if p else {3: True, 0: False}.get(ind.score)
+        return memoire.relire([*self.souvenirs, *self.pf.trades], (s, hausse, ind.agitation > 1)) if hausse is not None and ind.pret else None
+
     def lire_bougies(self):
         lot = {s: self.marche.bougies(s) for s in SYMS}
         with self.verrou:
@@ -120,10 +125,11 @@ class Bot:
                 v = self.vues.get(s)
                 if self.derniere.get(s) != fin:
                     # Un marché retiré n'est plus acheté, mais sa position reste surveillée jusqu'à la vente.
+                    relu = self.relit(s, ind)
                     if s in self.syms or s in self.pf.pos: act, exp = self.pf.decide(s, ind, t, self.risque(s), self.pf.prix[s], PRINCIPAL if self.baisse else NORMAL)
                     else: act, exp = "ATTENDRE", "Marché ajouté : première décision à la prochaine clôture, sous 4 heures."
                     self.derniere[s] = fin
-                    self.journal.append(dict(t=fin, sym=s, action=act, raison=exp)); self.journal = self.journal[-500:]
+                    self.journal.append(dict(t=fin, sym=s, action=act, raison=exp, relu=relu)); self.journal = self.journal[-500:]
                     self.sauve()
                 j = next((x for x in reversed(self.journal) if x["sym"] == s), {})
                 self.vues[s] = dict(ma=ind.moyennes, sc=ind.score, h=list(ind.hausse), a=j.get("action", "ATTENDRE"), r=j.get("raison", ""), serie=ligne[-540:])

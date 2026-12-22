@@ -18,7 +18,7 @@ Mets le téléphone sur le même Wi-Fi, clique sur « Autres appareils », puis 
 Rien d'autre à installer, aucun compte, aucune clé.
 
 ## Le carnet, avec Obsidian
-Le bot écrit ses notes dans le dossier `Carnet Obsidian` : une note par trade avec la situation de départ, le résultat et la cause probable, une page par mois avec les profits et les pertes, et une page « Leçons ». Dans Obsidian, choisis « Ouvrir un dossier comme coffre » et prends ce dossier. Tu peux écrire sous « Tes notes » dans chaque page : le bot n'y touche jamais. Tu peux aussi les lire dans la page « Carnet » de Meridian. Le bouton « Obsidian » donne le chemin exact.
+Le bot écrit ses notes dans le dossier `Carnet Obsidian` : un journal par jour, un bilan par semaine et par mois, une fiche par marché, une note par trade avec la cause probable du résultat, et les pages « Leçons », « Comment je décide » et « Histoire de Meridian ». La page « Pour Claude » résume tout : copie-la dans la conversation pour en parler. Dans Obsidian, choisis « Ouvrir un dossier comme coffre » et prends ce dossier. Tu peux écrire sous « Tes notes » dans chaque page : le bot n'y touche jamais. Tu peux aussi les lire dans la page « Carnet » de Meridian. Le bouton « Obsidian » donne le chemin exact.
 
 ## L'interface
 Fais tourner la Terre à la souris ou au doigt, et touche une ville ou un point chaud pour sa fiche. La zone claire est celle où il fait jour en ce moment. Les trois lunes sont l'or, Bitcoin et Ethereum : touche-les pour voir leur analyse. En plein écran, la visite se fait toute seule. Les effets et les sons se règlent dans « Réglages ».

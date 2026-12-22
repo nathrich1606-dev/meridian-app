@@ -11,6 +11,10 @@ def anciens():
 
 def situation(x): return x["sym"], x["qte"] > 0, x["ctx"]["agite"] > 1
 def semblables(trades, cle): return [x["r"] for x in trades if x.get("ctx") and x.get("r") is not None and situation(x) == cle][-FENETRE:]
+def relire(trades, cle):
+    """Ce que disent les paris semblables, relus avant de décider."""
+    r = semblables(trades, cle)
+    return dict(n=len(r), g=sum(x > 0 for x in r), moy=round(sum(r) / len(r), 2)) if r else None
 def avis(trades, cle):
     """Part de la mise à garder : la moitié si les paris semblables ont perdu en moyenne."""
     r = semblables(trades, cle)

@@ -8,7 +8,7 @@ RACINE = Path(__file__).resolve().parent.parent
 DEPOT = "nathrich1606-dev/meridian-app"
 URL_VERSION = f"https://raw.githubusercontent.com/{DEPOT}/main/VERSION"
 URL_ZIP = f"https://codeload.github.com/{DEPOT}/zip/refs/heads/main"
-PERSONNEL = ("portefeuille", "ecole-", "alertes-telephone", "cle-telephone", "verrou", "abime-", "avant-maj")
+PERSONNEL = ("portefeuille", "ecole-", "alertes-telephone", "cle-telephone", "verrou", "abime-", "avant-maj", "carnet-")
 verrou = threading.Lock()
 
 def numero(texte): return int(texte.strip())

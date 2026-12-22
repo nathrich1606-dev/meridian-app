@@ -1,0 +1,18 @@
+# À faire
+
+[[Accueil]] · [[Histoire de Meridian]]
+
+Claude met cette page à jour à chaque version. Tu peux ajouter tes idées en bas.
+
+## Pour toi
+- Choisir le PC qui reste allumé, puis y copier le dossier Meridian en entier si ce n'est pas celui-ci.
+- Une fois par semaine : copier la page [[Pour Claude]] dans la conversation.
+
+## Pour Claude
+- Lire les résultats en direct et corriger ce qui doit l'être.
+- Arrêter la copie de secours sur GitHub après une à deux semaines sans problème sur le PC.
+
+## Avant de mettre ton propre argent
+- Environ 6 mois en direct, avec au moins 10 trades terminés.
+- Une pire chute qui reste sous 10 %.
+- Commencer petit, et n'augmenter que si les résultats suivent.

@@ -378,6 +378,18 @@ class Direct(unittest.TestCase):
         for s, p in self.bot.pf.pos.items(): p.pop("r0")
         for x in self.bot.pf.trades: [x.pop(k) for k in ("ctx", "r", "mieux", "creux")]           # anciennes sauvegardes
         c.tout(); self.assertIn("Trade ancien", lit()[btc])
+    def test_journal_du_carnet(self):
+        from bot.carnet import Carnet
+        self.marche_baisse(); self.bot.lire_actualite()
+        self.bot.actu["articles"] = [dict(titre="Krach [[Accueil]] | <img src=x>", source="S", lien="https://a.fr/x", t=int(self.t), cat="économie", pts=16, lieu=None), dict(titre="Rien", source="S", lien="javascript:x", t=int(self.t), cat=None, pts=0, lieu=None)]
+        self.bot.lire_prix(); self.bot.lire_bougies(); d = Path(self.d.name) / "carnet"; c = Carnet(self.bot, d); c.tout()
+        j = next(x for x in c.liste() if x.startswith("Journal/")); t = c.lit(j); self.assertIn("Parier à la baisse", t); self.assertIn("Krach Accueil img src=x ([S](https://a.fr/x))", t); self.assertNotIn("Rien (", t)
+        self.assertEqual(sum(x.startswith("Marchés/") for x in c.liste()), 3); self.assertEqual(sum(x.startswith("Semaines/") for x in c.liste()), 1)
+        for n in ("Histoire de Meridian", "Comment je décide", "À faire", "L'école"): self.assertTrue(c.lit(n), n)
+        (d / "Leçons.md").write_text(c.lit("Leçons") + "\nidée à moi", encoding="utf-8"); c.tout(); self.assertIn("- Leçons : idée à moi", c.lit("Pour Claude"))
+        self.t += 3 * 86400; self.bot.actu["articles"] = []; c = Carnet(self.bot, d); c.tout(); fini = c.lit(j); self.assertIn("Krach", fini)      # relancé plus tard : rien n'est perdu
+        self.bot.journal = self.bot.journal[1:]; c.tout(); self.assertEqual(c.lit(j), fini)                                                     # une page terminée ne bouge plus
+        self.assertTrue(all("relu" in x for x in self.bot.journal))
     def test_memoire(self):
         from bot import memoire
         def lot(r, n): return [dict(sym="BTCUSDT", qte=1, ctx=dict(agite=.5), r=r)] * n

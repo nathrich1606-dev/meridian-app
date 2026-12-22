@@ -1,0 +1,37 @@
+# Histoire de Meridian
+
+[[Accueil]] · [[Comment je décide]] · [[À faire]]
+
+Ce que nous avons construit, et pourquoi. Claude complète cette page à chaque version.
+
+## Ce que tu veux
+- Un bot qui analyse les marchés et l'actualité, avec de l'argent fictif d'abord. Ton argent viendra ensuite, en petites sommes, seulement si les résultats sont là.
+- Une belle application, dont tu peux être fier.
+- Le même niveau de risque, même quand on ajoute des choses.
+- Peu de marchés, mais bien suivis : l'or, Bitcoin et Ethereum.
+- Regarder le présent et l'avenir, pas seulement le passé.
+
+## 22 décembre 2026
+- **Première version.** Règles de tendance, risque de 1 % par trade, arrêt complet à −10 %. Les réglages ont été choisis avant le premier test.
+- **L'or devient le marché principal**, avec l'historique des trades et les thèmes.
+- **L'école.** Des élèves essaient d'autres réglages à côté du bot principal. Aucun ne le remplace tout seul.
+- **Ton PC fait tourner le bot**, avec démarrage automatique et alertes sur téléphone.
+- **Paris à la baisse.** Demi-mise, et seulement quand la baisse est installée. Le levier et Solana restent à l'école, car leur pire chute dépasse 10 % dans le test.
+- **Version 2 : ce carnet.** Une note par trade, avec le pourquoi de chaque gain et de chaque perte.
+- **Version 3 : nouvelle interface.** Terre à faire tourner, marchés en orbite, boutons animés.
+- **Versions 4 et 5 : mise à jour en un clic**, puis plus solide sur Windows.
+- **Version 6 : accès de partout** avec Tailscale, et carnet lisible dans Meridian.
+- **Version 7 : le carnet devient mon outil de travail.** Un journal par jour, un bilan par semaine, une fiche par marché, et les paris semblables relus avant chaque décision.
+
+## Question ouverte : le bot ou garder ?
+Dans le test, 10 000 $ deviennent 25 178 $ avec le bot, et 43 227 $ en achetant sans rien faire. C'est sur 9 ans, de fin 2017 à fin 2026.
+- **Garder a rapporté plus**, mais avec une chute de 88 % : en 2018, 22 910 $ sont devenus 2 869 $ en 11 mois.
+- **Tout dépend du jour de départ.** Depuis début 2024 : bot +40 %, garder −17 %. Depuis début 2019 : bot +143 %, garder +965 %.
+- **Piste à l'étude :** garder une petite part fixe, et laisser le bot gérer le reste. La pire chute dépasserait nettement 10 %, donc c'est à toi de décider.
+
+## Ce que j'ai appris
+- **Peu de trades paient tout.** Dans le test, environ 1 trade sur 3 gagne. Les 30 meilleurs, sur 337, rapportent plus que toutes les pertes réunies.
+- **La première cause de perte est le faux signal** : la tendance était déjà en train de finir.
+- **Le levier ne crée pas de gain.** À risque égal, il ne change rien. En doublant la mise, la pire chute passe à 14 %.
+- **Réduire la mise après des pertes** baisse le plus souvent les gains, car on rate une partie des gros gagnants.
+- **Un bon test ne promet rien.** Seuls les mois en direct le diront.
