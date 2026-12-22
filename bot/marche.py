@@ -18,11 +18,12 @@ def _essaie(fs):
         except Exception as e: err = e
     raise ConnectionError(f"aucune source de cours disponible ({type(err).__name__})")
 
-def bougies(sym):
-    """[(t, o, h, l, c)] de 4 h ; la dernière est en cours."""
-    def b(base): return [(k[0] // 1000, *map(float, k[1:5])) for k in telecharge_json(f"{base}/api/v3/klines?symbol={sym}&interval=4h&limit=1000")]
+PERIODES = {"15m": 15, "1h": 60, "4h": 240, "1d": 1440}
+def bougies(sym, periode="4h"):
+    """[(t, o, h, l, c)], de 4 h pour les décisions ; la dernière est en cours."""
+    def b(base): return [(k[0] // 1000, *map(float, k[1:5])) for k in telecharge_json(f"{base}/api/v3/klines?symbol={sym}&interval={periode}&limit=1000")]
     def k():
-        d = telecharge_json(f"https://api.kraken.com/0/public/OHLC?pair={(KRAKEN | K_PLUS)[sym]}&interval=240")
+        d = telecharge_json(f"https://api.kraken.com/0/public/OHLC?pair={(KRAKEN | K_PLUS)[sym]}&interval={PERIODES[periode]}")
         if d["error"]: raise ValueError(d["error"])
         return [(int(x[0]), *map(float, x[1:5])) for x in next(v for c, v in d["result"].items() if c != "last")]
     return _essaie([lambda u=u: b(u) for u in BINANCE] + [k])

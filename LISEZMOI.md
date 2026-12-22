@@ -53,7 +53,11 @@ Douze élèves tradent en même temps que le bot principal, chacun avec 10 000 $
 ## De petites sommes, et le feu vert
 Sur la page « Le bot », le simulateur rejoue un versement chaque jour, à partir de chaque mois depuis 2018, frais et montant minimum compris. `python3 outils/reel.py` refait le calcul. Le feu passe au vert quand 6 conditions sont remplies en direct, dont un résultat aussi bon que prévu par le test. Il conseille seulement : le programme ne peut passer aucun ordre réel.
 
+## Le graphique
+La page « Graphique » montre en temps réel ce que le bot voit : bougies, tendances, supports et résistances, et ses paris. Tu peux tracer des lignes, des niveaux et des zones de couleur. Tes tracés restent sur l'appareil où tu les fais.
+
 ## Idées testées et rejetées
+- Décider avec les supports, les résistances, les cassures, les canaux ou les figures de bougies : moins de gain que le bot actuel dans les 6 cas. `python3 outils/test_graphique.py` refait ce test.
 - Réduire la mise quand des paris semblables ont perdu : moins de gain dans presque tous les réglages, avant et après 2023. À l'école : Mémoire. `python3 outils/test_memoire.py` refait ce test.
 - Miser plus quand le marché est calme : plus de gain, mais la pire chute dépasse 10 %. À l'école : Calme.
 - Levier dans le bot principal : à risque égal, il ne change rien, car les mises n'atteignent jamais le plafond. Avec des mises plus fortes quand la tendance est installée, le résultat baisse et la pire chute dépasse 10 %. `python3 outils/test_baisse.py` refait ce test.

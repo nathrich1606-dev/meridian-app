@@ -75,7 +75,7 @@ class Actualite(unittest.TestCase):
 class FauxMarche:
     p = 170.0
     def prix(self): return {s: self.p for s in SYMS}
-    def bougies(self, s): return [(k * BARRE, 100 + k * .1, 100.5 + k * .1, 99.5 + k * .1, 100 + k * .1) for k in range(701)]
+    def bougies(self, s, periode="4h"): return [(k * BARRE, 100 + k * .1, 100.5 + k * .1, 99.5 + k * .1, 100 + k * .1) for k in range(701)]
     def prix_ecole(self): return {s: self.p for s in PLUS}
 
 class Direct(unittest.TestCase):
@@ -420,6 +420,23 @@ class Direct(unittest.TestCase):
         with mock.patch("bot.maj.telecharge", lambda *a: b"8\n"):
             with mock.patch("bot.maj.telecharge_json", lambda u: {"content": base64.b64encode(b"9\n").decode()}): self.assertEqual(maj.derniere(), 9)      # l'adresse rapide passe avant celle qui a du retard
             with mock.patch("bot.maj.telecharge_json", mock.Mock(side_effect=OSError)): self.assertEqual(maj.derniere(), 8)
+    def test_graphique(self):
+        from bot import graphique as G
+        b = H.charge("BTCUSDT")[-1000:]; l = G.lire(b[:700]); self.assertEqual(l, G.lire(b[400:700]))            # ne dépend que des 300 dernières bougies
+        self.assertTrue(l["support"] is None or l["support"]["prix"] < l["cours"]); self.assertTrue(l["resistance"] is None or l["resistance"]["prix"] >= l["cours"]); self.assertTrue(all(n["touches"] > 1 for n in l["niveaux"]))
+        v = G.vue(b, BARRE, b[-1][0] + 60); json.dumps(v); self.assertEqual(len(v["bougies"]), 400); self.assertEqual(v["canal"]["t1"], b[-2][0])                  # la bougie en cours ne compte pas
+        self.assertAlmostEqual(v["ma"][0][-1], sum(x[4] for x in b[-120:]) / 120, delta=1); self.assertEqual(G.figure([(0, 10, 10.1, 8.9, 9), (1, 8.9, 10.6, 8.8, 10.5)], 1), ("avalement haussier", 1))
+    def test_adresse_du_graphique(self):
+        srv = cree(self.bot, 0, "cle", "127.0.0.1"); threading.Thread(target=srv.serve_forever, daemon=True).start(); self.addCleanup(srv.server_close); self.addCleanup(srv.shutdown)
+        u = f"http://127.0.0.1:{srv.server_port}/api/graphique?s="; d = json.loads(urllib.request.urlopen(u + "BTCUSDT&p=4h").read()); self.assertEqual((len(d["bougies"]), d["pos"], d["ordres"]), (400, None, []))
+        for x in ("XXX&p=4h", "BTCUSDT&p=2h"):
+            with self.assertRaises(urllib.error.HTTPError) as e: urllib.request.urlopen(u + x)
+            self.assertEqual(e.exception.code, 400)
+    def test_retour_de_veille(self):
+        import time; from bot import garde; sorties = []; vrai = time.sleep; h = [0.0]                                                  # une veille de 2 h pendant la pause du surveillant
+        def dort(s): h[0] += 7200; vrai(.005)
+        with mock.patch("bot.garde.time.sleep", dort), mock.patch("bot.garde.time.monotonic", lambda: h[0]):
+            self.bot.battement = 0; garde.surveille_blocage(self.bot, 600, sorties.append, 30); vrai(.1); self.assertEqual(sorties, []); garde.time.sleep = lambda s: vrai(9)
     def test_memoire(self):
         from bot import memoire
         def lot(r, n): return [dict(sym="BTCUSDT", qte=1, ctx=dict(agite=.5), r=r)] * n

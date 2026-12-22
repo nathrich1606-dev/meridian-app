@@ -24,7 +24,8 @@ def surveille_blocage(bot, limite=600, sortie=os._exit, pause=30):
     """Si la boucle du bot ne donne plus signe de vie, on quitte ; le mode permanent relance aussitôt."""
     def f():
         while True:
-            time.sleep(pause)
+            t = time.monotonic(); time.sleep(pause)
+            if time.monotonic() - t > pause + 60: bot.battement = time.monotonic(); continue      # le PC sortait de veille : le bot n'est pas bloqué, il se réveille
             if time.monotonic() - bot.battement > limite: print("  Le bot est bloqué : relance.", flush=True); sortie(3); return
     threading.Thread(target=f, daemon=True).start()
 

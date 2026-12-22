@@ -1,13 +1,14 @@
-import hmac, ipaddress, json, mimetypes, os, secrets, socket
+import hmac, ipaddress, json, mimetypes, os, secrets, socket, time
 from http.cookies import SimpleCookie, CookieError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Timer
 from urllib.parse import parse_qs, urlsplit
-from . import maj
+from . import graphique, maj
+from .strategie import SYMS
 RACINE = Path(__file__).resolve().parent.parent
 TYPES = {".js": "text/javascript", ".css": "text/css", ".json": "application/json"}      # certains Windows annoncent autre chose
-STATIQUES = {"/": "web/index.html", "/themes.js": "web/themes.js", "/qrcode.js": "web/qrcode.js", "/globe.js": "web/globe.js", "/effets.js": "web/effets.js", "/effets.css": "web/effets.css", "/monde.json": "web/monde.json", "/rapport.json": "data/rapport.json", "/ecole.json": "data/ecole.json", "/reel.json": "data/reel.json", "/robustesse.json": "data/robustesse.json", **{f"/replay-{k}.json": f"data/replay-{k}.json" for k in ("or", "tout", "cryptos")}}
+STATIQUES = {"/": "web/index.html", "/themes.js": "web/themes.js", "/qrcode.js": "web/qrcode.js", "/globe.js": "web/globe.js", "/effets.js": "web/effets.js", "/graphique.js": "web/graphique.js", "/graphique.json": "data/graphique.json", "/effets.css": "web/effets.css", "/monde.json": "web/monde.json", "/rapport.json": "data/rapport.json", "/ecole.json": "data/ecole.json", "/reel.json": "data/reel.json", "/robustesse.json": "data/robustesse.json", **{f"/replay-{k}.json": f"data/replay-{k}.json" for k in ("or", "tout", "cryptos")}}
 
 CLE = RACINE / "data" / "cle-telephone.txt"
 
@@ -29,11 +30,18 @@ def ip_partout():
 
 class Serveur(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 64                 # une page qui se rouvre envoie beaucoup de demandes d'un coup
     allow_reuse_address = os.name != "nt"   # sous Windows, évite de lancer deux bots sur le même port
 
 def cree(bot, port, cle=None, adresse="0.0.0.0", relance=lambda: os._exit(maj.RELANCE)):
-    cle = cle or lit_cle()
+    cle = cle or lit_cle(); vues = {}
+    def dessin(s, p):
+        """Le graphique d'un marché. Les bougies sont relues au plus toutes les 20 secondes, les paris sont toujours à jour."""
+        t = int(time.time())
+        if (s, p) not in vues or t - vues[s, p]["t"] >= 20: vues[s, p] = graphique.vue(bot.marche.bougies(s, {"1j": "1d"}.get(p, p)), graphique.PERIODES[p], t)
+        with bot.verrou: return json.dumps(dict(vues[s, p], pos=bot.pf.pos.get(s), ordres=[{k: o[k] for k in ("t", "sens", "prix")} for o in bot.pf.ordres if o["sym"] == s][-60:])).encode()
     class H(BaseHTTPRequestHandler):
+        timeout = 60                        # une connexion abandonnée ne reste pas ouverte pour toujours
         def log_message(self, *a): pass
         def envoie(self, code, corps, typ="application/json"):
             self.send_response(code); self.send_header("Content-Type", typ + "; charset=utf-8")
@@ -72,6 +80,12 @@ def cree(bot, port, cle=None, adresse="0.0.0.0", relance=lambda: os._exit(maj.RE
                 return self.envoie(200, json.dumps(dict(dossier=str(k.d), erreur=k.erreur)).encode()) if self.ici() and k else self.envoie(403, b"{}")
             if c == "/api/maj": return self.envoie(200, json.dumps(maj.etat()).encode()) if self.ici() else self.envoie(403, b"{}")
             if c == "/api/etat": return self.envoie(200, json.dumps({**bot.etat(), "ici": self.ici()}).encode())
+            if c == "/api/graphique":
+                q = parse_qs(u.query); s, p = q.get("s", [""])[0], q.get("p", ["4h"])[0]
+                if s not in SYMS or p not in graphique.PERIODES: return self.envoie(400, b"{}")
+                try: d = dessin(s, p)
+                except Exception: return self.envoie(503, b"{}")
+                return self.envoie(200, d)
             if c == "/api/ecole": return self.envoie(200, json.dumps(bot.ecole.etat()).encode())
             if c == "/api/historique": return self.envoie(200, json.dumps(bot.historique()).encode())
             if c in STATIQUES:
