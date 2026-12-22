@@ -1,0 +1,62 @@
+"""Mise à jour en un clic : télécharge la dernière version publique, l'essaie à part, puis remplace les fichiers du programme.
+Ne touche jamais aux fichiers personnels (portefeuilles, alertes, clé du téléphone). Rien n'est installé sans un clic."""
+import io, os, shutil, subprocess, sys, tempfile, threading, zipfile
+from pathlib import Path, PurePosixPath
+from .garde import RELANCE
+from .reseau import telecharge
+RACINE = Path(__file__).resolve().parent.parent
+DEPOT = "nathrich1606-dev/meridian-app"
+URL_VERSION = f"https://raw.githubusercontent.com/{DEPOT}/main/VERSION"
+URL_ZIP = f"https://codeload.github.com/{DEPOT}/zip/refs/heads/main"
+PERSONNEL = ("portefeuille", "ecole-", "alertes-telephone", "cle-telephone", "verrou", "abime-", "avant-maj")
+verrou = threading.Lock()
+
+def numero(texte): return int(texte.strip())
+def actuelle(racine=RACINE):
+    try: return numero((racine / "VERSION").read_text())
+    except (OSError, ValueError): return 0
+def derniere(): return numero(telecharge(URL_VERSION, 100).decode())
+
+def fichiers(brut):
+    """{chemin: contenu} de l'archive, sans son dossier de tête. Refuse tout chemin douteux ou personnel."""
+    out = {}
+    with zipfile.ZipFile(io.BytesIO(brut)) as z:
+        if sum(i.file_size for i in z.infolist()) > 60_000_000: raise ValueError("archive trop grosse")
+        for i in z.infolist():
+            if i.is_dir(): continue
+            p = PurePosixPath(i.filename).parts[1:]
+            if not p or any(x in ("", ".", "..") or "\\" in x or ":" in x for x in p) or PurePosixPath(i.filename).is_absolute(): raise ValueError("chemin refusé")
+            if p[0] == "data" and p[-1].startswith(PERSONNEL): raise ValueError("fichier personnel dans l'archive")
+            out["/".join(p)] = z.read(i)
+    if not {"VERSION", "meridian.py", "bot/direct.py", "web/index.html"} <= out.keys(): raise ValueError("archive incomplète")
+    return out
+
+def ecrit(f, contenu):
+    f.parent.mkdir(parents=True, exist_ok=True); tmp = f.with_name(f.name + ".maj"); tmp.write_bytes(contenu); os.replace(tmp, f)
+
+def installe(racine=RACINE, brut=None):
+    """Renvoie le numéro installé. En cas d'échec, tout est remis comme avant."""
+    with verrou:
+        neuf = fichiers(brut or telecharge(URL_ZIP, 30_000_000, 60)); v = numero(neuf["VERSION"].decode())
+        if v <= actuelle(racine): raise ValueError("déjà à jour")
+        with tempfile.TemporaryDirectory() as d:          # la nouvelle version doit d'abord démarrer à part
+            for n, c in neuf.items(): ecrit(Path(d) / n, c)
+            r = subprocess.run([sys.executable, "meridian.py", "--essai"], cwd=d, capture_output=True, timeout=60)
+            if r.returncode: raise ValueError("la nouvelle version ne démarre pas, rien n'a été changé")
+        change = {n: c for n, c in neuf.items() if not (racine / n).exists() or (racine / n).read_bytes() != c}
+        change["VERSION"] = change.pop("VERSION")         # le numéro en dernier
+        sauve = racine / "data" / "avant-maj"; shutil.rmtree(sauve, ignore_errors=True); faits = []
+        try:
+            for n, c in change.items():
+                if (racine / n).exists(): ecrit(sauve / n, (racine / n).read_bytes())
+                faits.append(n); ecrit(racine / n, c)
+        except OSError:
+            for n in faits:
+                if (sauve / n).exists(): ecrit(racine / n, (sauve / n).read_bytes())
+            raise
+        return v
+
+def etat():
+    a = actuelle()
+    try: d = derniere(); return dict(actuelle=a, derniere=d, neuve=d > a)
+    except Exception: return dict(actuelle=a, derniere=None, neuve=False)

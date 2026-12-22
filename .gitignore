@@ -1,0 +1,13 @@
+__pycache__/
+*.zip
+*.pkl
+data/portefeuille*
+data/ecole-*
+data/abime-*
+data/cle-telephone.txt
+data/alertes-telephone*
+data/verrou
+data/avant-maj/
+/etat/
+/annonces/
+/site/

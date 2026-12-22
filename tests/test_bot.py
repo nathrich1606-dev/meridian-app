@@ -1,0 +1,358 @@
+import sys
+import datetime as dt
+import json, tempfile, threading, unittest, urllib.request, urllib.error
+from pathlib import Path
+from bot import actualite as A, historique as H
+from bot.direct import Bot
+from bot.serveur import cree
+from bot.ecole import ELEVES, PLUS, TOUS
+from bot.strategie import *
+
+def hausse(n=700, p0=100, pas=.1):
+    i = Indicateurs()
+    for k in range(n): c = p0 + k * pas; i.ajoute(c, c + .5, c - .5, c)
+    return i
+def achete(risque=0):
+    pf, i = Portefeuille(), hausse(); s = SYMS[0]
+    pf.tick(s, i.c[-1], 0); return pf, i, s, pf.decide(s, i, 0, risque)
+
+class Strategie(unittest.TestCase):
+    def test_moyennes_exactes(self):
+        i = Indicateurs(); c = [100 + (k * 37 % 11) for k in range(700)]
+        for x in c: i.ajoute(x, x + 1, x - 1, x)
+        for n, m in zip(MOYENNES, i.moyennes): self.assertAlmostEqual(m, sum(c[-n:]) / n)
+    def test_stop_touche_perd_au_plus_1_pourcent(self):
+        pf, i, s, d = achete(); self.assertEqual(d[0], "ACHETER")
+        self.assertTrue(pf.tick(s, pf.pos[s]["stop"], 1))
+        self.assertAlmostEqual(pf.valeur(), 9900, delta=1); self.assertFalse(pf.pos)
+    def test_saut_de_cours_execute_au_pire_prix(self):
+        pf, i, s, _ = achete(); st = pf.pos[s]["stop"]
+        pf.tick(s, st * .9, 1, bas=st * .85, ouverture=st * .92)
+        self.assertAlmostEqual(pf.trades[0]["sortie"], st * .92 * (1 - GLISSE))
+    def test_stop_ne_descend_jamais(self):
+        pf, i, s, _ = achete(); st = pf.pos[s]["stop"]
+        c = i.c[-1] - .3; i.ajoute(c, c + 5, c - 5, c); pf.decide(s, i, 1)
+        self.assertGreaterEqual(pf.pos[s]["stop"], st)
+    def test_repos_apres_stop(self):
+        pf, i, s, _ = achete(); pf.tick(s, pf.pos[s]["stop"], 1); pf.tick(s, i.c[-1], 2)
+        self.assertEqual(pf.decide(s, i, 2)[0], "ATTENDRE"); self.assertEqual(pf.decide(s, i, 1 + REPOS * BARRE)[0], "ACHETER")
+    def test_arret_complet(self):
+        pf, i, s, _ = achete(); pf.sommet = pf.valeur() / .89
+        self.assertTrue(pf.tick(s, i.c[-1], 1)); self.assertEqual(pf.etat, "arret"); self.assertFalse(pf.pos)
+        self.assertEqual(pf.decide(s, i, 2)[0], "ARRÊT"); pf.reprendre(); self.assertEqual(pf.baisse(), 0)
+    def test_actualite_freine(self):
+        plein, demi = achete(0), achete(VIGILANCE); s = SYMS[0]
+        self.assertAlmostEqual(demi[0].pos[s]["qte"] / plein[0].pos[s]["qte"], .5)
+        self.assertEqual(achete(CRISE)[3][0], "ATTENDRE")
+    def test_crise_allege_une_fois(self):
+        pf, i, s, _ = achete(); q = pf.pos[s]["qte"]
+        pf.actualite({s: 80}, 1); pf.actualite({s: 90}, 2); self.assertAlmostEqual(pf.pos[s]["qte"], q / 2)
+    def test_comptes_justes(self):
+        pf, *_ = H.simule(); self.assertAlmostEqual(pf.valeur() - pf.depart, sum(t["gain"] for t in pf.trades) + sum(p["qte"] * pf.prix[s] - p["cout"] for s, p in pf.pos.items()), places=4)
+    def test_aucun_regard_vers_le_futur(self):
+        # On coupe les données plus tôt : tout ce qui précède doit rester identique.
+        _, c, *_ = H.simule(); orig = H.charge
+        try: H.charge = lambda s: [b for b in orig(s) if b[0] < 1735689600]; _, c2, *_ = H.simule()   # coupe au 1er janvier 2025
+        finally: H.charge = orig
+        self.assertGreater(len(c2), 5000); self.assertTrue(c[:len(c2)] == c2)
+
+class Actualite(unittest.TestCase):
+    def test_titres(self):
+        self.assertEqual(A.analyse("Bitcoin plunges below $80k")[0], "crypto")
+        self.assertEqual(A.analyse("Missile hits Kyiv")[2]["nom"], "Ukraine")
+        self.assertEqual(A.analyse("Ceasefire agreed after missile strikes")[0], "apaisement")
+        for t, c in [("Israeli strikes in Gaza kill seven", "géopolitique"), ("US strikes deal with Japan", None), ("Bitcoin slips below $46k", "crypto"),
+                     ("TAC bridge suffers 3rd security breach", "crypto"), ("Asian stocks slide on chip bill", "économie")]: self.assertEqual(A.analyse(t)[0], c, t)
+        self.assertEqual(A.analyse("Local bakery wins award")[:2], (None, 0)); self.assertIsNone(A.analyse("Join us today")[2])
+    def test_un_seul_sujet_ne_fait_pas_une_crise(self):
+        a = [dict(cat="géopolitique", pts=16, t=0)] * 500; self.assertLess(A.risque(a, 50, 0)[0], VIGILANCE)
+        b = a + [dict(cat=c, pts=16, t=0) for c in ("économie", "crypto") for _ in range(20)]; self.assertGreaterEqual(A.risque(b, 50, 0)[0], CRISE)
+    def test_flux(self):
+        x = b'<rss><channel><item><title>A &amp; B</title><link>javascript:x</link><pubDate>Tue, 22 Dec 2026 10:00:00 GMT</pubDate></item><item><title>vieux</title><pubDate>Tue, 01 Dec 2020 10:00:00 GMT</pubDate></item></channel></rss>'
+        r = A.lit_flux("s", x, 1797937200); self.assertEqual([(a["titre"], a["lien"]) for a in r], [("A & B", "")])
+
+class FauxMarche:
+    p = 170.0
+    def prix(self): return {s: self.p for s in SYMS}
+    def bougies(self, s): return [(k * BARRE, 100 + k * .1, 100.5 + k * .1, 99.5 + k * .1, 100 + k * .1) for k in range(701)]
+    def prix_ecole(self): return {s: self.p for s in PLUS}
+
+class Direct(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory(); self.addCleanup(self.d.cleanup); self.f = Path(self.d.name) / "p.json"
+        self.t = 700 * BARRE + 60; self.m = FauxMarche(); self.bot = self.nouveau()
+    def nouveau(self): return Bot(self.f, self.m, lambda: dict(t=self.t, risque=10, risque_or=10, parts={}, peur=50, sources_ok=["x"], sources_ko=[], articles=[]), lambda: self.t, "tout")
+    def cycle(self, b): b.lire_actualite(); b.lire_prix(); b.lire_bougies()
+    def test_cycle_sauvegarde_et_pas_de_doublon(self):
+        self.cycle(self.bot); self.assertEqual(len(self.bot.pf.ordres), 3); json.dumps(self.bot.etat())
+        b2 = self.nouveau(); self.assertEqual(b2.pf, self.bot.pf); self.cycle(b2); self.assertEqual(len(b2.pf.ordres), 3)
+    def test_stop_en_direct(self):
+        self.cycle(self.bot); self.m.p = 160.0; self.bot.lire_prix(); self.assertFalse(self.bot.pf.pos)
+    def test_sans_actualite_mise_divisee(self): self.assertEqual({self.bot.risque(s) for s in SYMS}, {VIGILANCE})
+    def test_boutons_et_securite_http(self):
+        self.cycle(self.bot); srv = cree(self.bot, 0, 'c' * 20, '127.0.0.1'); u = f"http://127.0.0.1:{srv.server_port}"
+        threading.Thread(target=srv.serve_forever, daemon=True).start(); self.addCleanup(srv.server_close); self.addCleanup(srv.shutdown)
+        def post(p, h, d=b"{}"):
+            try: return urllib.request.urlopen(urllib.request.Request(u + p, d, h)).status
+            except urllib.error.HTTPError as e: return e.code
+        ok = {"X-Meridian": "1"}
+        self.assertEqual(post("/api/stop", {}), 403); self.assertEqual(post("/api/stop", {**ok, "Origin": "https://mechant.com"}), 403)
+        self.assertEqual(post("/api/repartir", ok, b'{"capital":"nan"}'), 400)
+        self.assertEqual(post("/api/stop", ok), 200); self.assertEqual(self.bot.pf.etat, "pause"); self.assertFalse(self.bot.pf.pos)
+        self.assertEqual(post("/api/repartir", ok, b'{"capital":5000}'), 200); self.assertEqual(self.bot.pf.cash, 5000)
+
+    def test_acces_telephone(self):
+        import http.client
+        from unittest import mock
+        srv = cree(self.bot, 0, "c" * 20, "127.0.0.1"); port = srv.server_port
+        srv.RequestHandlerClass.ici = lambda h: False     # simule un appareil du Wi-Fi
+        threading.Thread(target=srv.serve_forever, daemon=True).start(); self.addCleanup(srv.server_close); self.addCleanup(srv.shutdown)
+        def va(chemin, methode="GET", **h):
+            c = http.client.HTTPConnection("127.0.0.1", port); c.request(methode, chemin, headers={"Host": f"192.168.1.5:{port}", **h}); r = c.getresponse(); r.read(); c.close(); return r
+        with mock.patch("bot.serveur.ip_locale", lambda: "192.168.1.5"):
+            self.assertEqual(va("/").status, 403); self.assertEqual(va("/?cle=faux").status, 403); self.assertEqual(va("/api/etat").status, 403)
+            r = va("/?cle=" + "c" * 20); self.assertEqual((r.status, r.headers["Location"]), (303, "/"))
+            k = {"Cookie": r.headers["Set-Cookie"].split(";")[0]}
+            self.assertEqual(va("/", **k).status, 200); self.assertEqual(va("/api/telephone", **k).status, 403)
+            self.assertEqual(va("/", **{**k, "Host": "mechant.com"}).status, 403)
+            self.assertEqual(va("/api/stop", "POST", **k).status, 403); self.assertEqual(va("/api/stop", "POST", **k, **{"X-Meridian": "1"}).status, 200)
+
+    def test_achat_au_cours_du_moment(self):
+        self.m.p = 175.0; self.cycle(self.bot)     # la clôture valait environ 170
+        for o in self.bot.pf.ordres: self.assertAlmostEqual(o["prix"], 175 * (1 + GLISSE))
+    def test_cours_aberrant_ignore_puis_vrai_krach_confirme(self):
+        self.cycle(self.bot); self.t += 15; self.m.p = 17.0
+        self.assertFalse(self.bot.lire_prix()); self.assertEqual(len(self.bot.pf.pos), 3)
+        self.t += 15; self.m.p = 170.0; self.assertTrue(self.bot.lire_prix()); self.assertEqual(len(self.bot.pf.pos), 3)
+        self.t += 15; self.m.p = 120.0; self.bot.lire_prix(); self.assertEqual(len(self.bot.pf.pos), 3)
+        self.t += 15; self.bot.lire_prix(); self.assertFalse(self.bot.pf.pos)
+    def test_prix_illisible(self):
+        self.cycle(self.bot)
+        for x in (0.0, float("nan")):
+            self.m.p = x
+            with self.assertRaises(ConnectionError): self.bot.lire_prix()
+        self.assertEqual(len(self.bot.pf.pos), 3)
+    def test_sauvegarde_abimee(self):
+        self.cycle(self.bot); self.bot.sauve(); self.bot.sauve(); self.f.write_text('{"pf": {"ca')
+        b = self.nouveau(); self.assertEqual(b.pf, self.bot.pf); self.assertIn("secours", b.alerte)
+    def test_coupure_comptee(self):
+        self.cycle(self.bot); self.t += 60; self.bot.lire_prix(); self.assertEqual(self.bot.actif_s, 60)
+        self.t += 7200; self.bot.lire_prix(); self.assertEqual(self.bot.actif_s, 60); self.assertEqual(len(self.bot.absences), 1)
+    def test_bougie_en_retard(self):
+        self.t += 2 * BARRE; self.bot.lire_actualite(); self.bot.lire_prix()
+        with self.assertRaises(ConnectionError): self.bot.lire_bougies()
+        self.assertFalse(self.bot.pf.ordres)
+    def test_ancienne_sauvegarde_compatible(self):
+        self.cycle(self.bot); d = json.loads(self.f.read_text())
+        for k in ("actif_s", "absences", "vu", "pire"): del d[k]
+        self.f.write_text(json.dumps(d)); self.assertEqual(self.nouveau().pf, self.bot.pf)
+
+    def test_or_seul_puis_changement_de_marche(self):
+        self.bot.choisir("or"); self.cycle(self.bot); self.assertEqual(list(self.bot.pf.pos), [OR]); self.assertEqual(set(self.bot.ref), {OR})
+        avant = sum(q * 170 for q in self.bot.ref.values()); self.bot.choisir("cryptos")
+        self.assertAlmostEqual(sum(q * 170 for q in self.bot.ref.values()), avant, delta=avant * .002)
+        self.assertIn(OR, self.bot.etat()["m"])                       # la position d'or reste surveillée...
+        self.t += 15; self.m.p = 160.0; self.bot.lire_prix(); self.assertFalse(self.bot.pf.pos)   # ...et protégée
+        self.assertEqual(self.nouveau().marches, "cryptos")
+    def test_historique_complet(self):
+        self.cycle(self.bot); self.assertEqual(len(self.bot.historique()["ouverts"]), 3); self.bot.stop()
+        h = self.bot.historique(); self.assertEqual((len(h["ouverts"]), len(h["trades"])), (0, 3)); json.dumps(h)
+        self.assertAlmostEqual(sum(x["gain"] for x in h["trades"]), self.bot.pf.valeur() - 10000, places=6)
+    def test_risque_or(self):
+        self.assertEqual(A.risque_or({"géopolitique": 35, "crypto": 45, "économie": 0}), 0); self.assertEqual(A.risque_or({"économie": 35}), 100)
+
+    def test_risque_total_plafonne(self):
+        r = Regles(risque_total=0.015); pf, i = Portefeuille(), hausse()
+        for s in SYMS: pf.tick(s, i.c[-1], 0)
+        act = [pf.decide(s, i, 0, regles=r)[0] for s in SYMS]
+        self.assertEqual(act, ["ACHETER", "ACHETER", "ATTENDRE"]); self.assertLessEqual(pf.risque_ouvert(), .0151)
+
+    def test_ecole_ordres_simultanes_et_reprise(self):
+        self.bot.lire_actualite(); self.bot._cycle(); e = {x["id"]: x for x in self.bot.ecole.etat()["eleves"]}
+        self.assertEqual(set(e), set(ELEVES)); self.assertGreaterEqual(len(e["large"]["ouverts"]), 7); self.assertEqual(len(e["or"]["ouverts"]), 1)
+        self.assertLessEqual(e["large"]["risque"], .0201); self.assertLessEqual(e["audacieux"]["risque"], .0401)
+        json.dumps(self.bot.ecole.etat()); n = [len(x.pf.ordres) for x in self.bot.ecole.eleves.values()]
+        b = self.nouveau(); b.lire_actualite(); b._cycle(); self.assertEqual([len(x.pf.ordres) for x in b.ecole.eleves.values()], n)
+    def test_ecole_panne_sans_effet_sur_le_bot(self):
+        def panne(): raise OSError
+        self.m.prix_ecole = panne; self.bot.lire_actualite(); self.bot._cycle(); self.assertEqual(len(self.bot.pf.pos), 3)
+        self.assertEqual(len(self.bot.ecole.eleves["large"].pf.pos), 3)
+    def test_ecole_cours_aberrant(self):
+        self.bot.lire_actualite(); self.bot._cycle(); n = len(self.bot.ecole.eleves["large"].pf.pos); self.t += 15
+        self.m.prix_ecole = lambda: {s: 1.0 for s in PLUS}; self.bot._cycle(); self.assertEqual(len(self.bot.ecole.eleves["large"].pf.pos), n)
+        self.t += 15; self.bot._cycle(); self.assertLess(len(self.bot.ecole.eleves["large"].pf.pos), n)
+
+    def test_nuage_reprend_et_confirme_les_sauts(self):
+        import nuage
+        d = Path(self.d.name) / "etat"; actu = lambda: dict(t=self.t, risque=10, risque_or=10, parts={}, peur=50, sources_ok=["x"], sources_ko=[], articles=[])
+        va = lambda a="rien": nuage.passage(d, a, 0, marche=self.m, collecte=actu, horloge=lambda: self.t)
+        b = va(); self.assertEqual(len(b.pf.pos), 3); self.assertIn("- Bitcoin, à la hausse : ouvert", nuage.resume(b)); self.t += 900; b = va(); self.assertEqual((len(b.pf.ordres), b.actif_s, b.absences), (3, 900, []))
+        lus = []; vrai = self.m.prix; self.m.prix = lambda: (lus.append(1), {s: 17.0 if len(lus) == 1 else 170.0 for s in SYMS})[1]
+        self.t += 900; b = va(); self.assertEqual(len(b.pf.pos), 3); self.assertEqual(b.rejets, 1); self.m.prix = vrai
+        self.t += 900; self.assertEqual(va("tout vendre et pause").pf.etat, "pause"); self.t += 900; b = va("relancer"); self.assertEqual(b.pf.etat, "actif")
+        nuage.site(b, Path(self.d.name) / "site"); self.assertTrue(json.loads((Path(self.d.name) / "site/api/etat").read_text())["nuage"])
+        def panne(): raise ConnectionError("x")
+        avant = (d / "portefeuille.json").read_bytes(); self.m.prix = panne; self.assertIsNone(va()); self.assertEqual((d / "portefeuille.json").read_bytes(), avant)
+
+    def test_nuage_alertes_et_bilan(self):
+        import nuage
+        r = Path(self.d.name); d, a = r / "etat", r / "annonces"; act = dict(risque=10)
+        actu = lambda: dict(t=self.t, risque=act["risque"], risque_or=act["risque"], parts={}, peur=50, sources_ok=["x"], sources_ko=[], articles=[])
+        def va(action="rien"):
+            for f in a.glob("*"): f.unlink()
+            b = nuage.passage(d, action, 0, marche=self.m, collecte=actu, horloge=lambda: self.t); nuage.annonce(b, d, a)
+            return b, {f.stem: f.read_text() for f in a.glob("*") if f.stem != "soir"}
+        b, m = va(); self.assertIn("alertes sont actives", m["alerte"]); self.assertEqual(m["alerte"].count("**Achat"), 3); self.assertNotIn("bilan", m)
+        self.t += 1800; self.assertEqual(va()[1], {})
+        # une crise vend la moitié au prix du moment, pas à celui du passage d'avant
+        self.t += 1800; act["risque"] = 90; self.m.p = 169.0; b, m = va(); self.assertEqual(m["alerte"].count("Vente de la moitié"), 3)
+        self.assertAlmostEqual(b.pf.trades[-1]["sortie"], 169.0 * (1 - GLISSE)); act["risque"] = 10
+        self.t += 1800; self.m.p = 160.0; b, m = va(); self.assertEqual(m["alerte"].count("stop de protection"), 3); self.assertIn("Résultat : −", m["alerte"])
+        self.t += 1800; self.assertIn("en pause", va("tout vendre et pause")[1]["alerte"])
+        self.t += 7 * 86400; b, m = va(); self.assertIn("Fermés : 6, dont 0 gagnants", m["bilan"]); self.assertIn("moins bien" if b.pf.valeur() / 10000 < sum(q * 160 for q in b.ref.values()) / 10000 else "mieux", m["bilan"])
+        self.t += 1800; self.assertEqual(va()[1], {})
+    def test_semaine_change_lundi_matin(self):
+        from bot.annonces import semaine
+        lundi = 1798441200  # lundi 28 décembre 2026, 7 h UTC
+        self.assertEqual(semaine(lundi), semaine(lundi - 1) + 1); self.assertEqual(semaine(lundi), semaine(lundi + 7 * 86400 - 1))
+    def test_deux_sources_de_prix(self):
+        from bot import marche as M
+        vrai, k = M.telecharge_json, dict(f=1.001, ok=True, b=True)
+        def faux(u, attente=12):
+            if "kraken" in u:
+                if not k["ok"]: raise OSError
+                return dict(result={n: dict(a=[str(100 * k["f"])], b=[str(100 * k["f"])], c=["1"]) for n in M.KRAKEN_NOM.values()})
+            if not k["b"]: raise OSError
+            return [dict(symbol=s, price="100") for s in SYMS]
+        M.telecharge_json = faux; self.addCleanup(setattr, M, "telecharge_json", vrai)
+        self.assertEqual(M.prix()["BTCUSDT"], 100); self.assertAlmostEqual(M.controle, .001, 4)
+        k["f"] = 1.05
+        with self.assertRaisesRegex(ConnectionError, "pas d'accord"): M.prix()
+        k["ok"] = False; self.assertEqual(M.prix()["BTCUSDT"], 100); self.assertIsNone(M.controle)
+        k.update(ok=True, b=False); self.assertAlmostEqual(M.prix()["BTCUSDT"], 105); k["ok"] = False
+        with self.assertRaises(ConnectionError): M.prix()
+
+    def test_calendrier(self):
+        from bot.calendrier import FED, heure_fed, prochaines
+        iso = lambda j: dt.datetime.fromtimestamp(heure_fed(j), dt.UTC).hour
+        self.assertEqual([iso(x) for x in ("2026-01-28", "2026-03-18", "2026-10-28", "2017-11-01", "2018-11-08")], [19, 18, 18, 18, 19])
+        self.assertTrue(all(dt.date.fromisoformat(x).weekday() in (2, 3) for x in FED)); self.assertEqual(FED, sorted(FED))
+        t = int(dt.datetime(2027, 1, 25, 7, tzinfo=dt.UTC).timestamp()); self.assertEqual([x for x, _ in prochaines(t, 14)], ["2027-01-27", "2027-02-04"])
+
+    def test_point_du_soir_une_fois_par_jour(self):
+        import nuage
+        from bot.annonces import soir
+        T = lambda *x: int(dt.datetime(*x, tzinfo=dt.UTC).timestamp())
+        self.assertEqual([soir(T(2026, 12, 22, 17, 59)), soir(T(2026, 12, 22, 18)), soir(T(2026, 7, 1, 17)), soir(T(2026, 12, 22, 23, 5))], [None, "2026-12-22", "2026-07-01", None])
+        r = Path(self.d.name); d, a = r / "etat", r / "annonces"; actu = lambda: dict(t=self.t, risque=10, risque_or=10, parts={}, peur=50, sources_ok=["x"], sources_ko=[], articles=[])
+        envois = []; debut = self.t
+        self.m.bougies = lambda s: [(k * BARRE, 100 + k * .1, 100.5 + k * .1, 99.5 + k * .1, 100 + k * .1) for k in range(self.t // BARRE - 699, self.t // BARRE + 1)]
+        for k in range(48 * 4):
+            self.t = debut + k * 1800
+            for f in a.glob("*"): f.unlink()
+            b = nuage.passage(d, "rien", 0, marche=self.m, collecte=actu, horloge=lambda: self.t); nuage.annonce(b, d, a)
+            if (a / "soir.md").exists(): envois.append(self.t); m = (a / "soir.md").read_text()
+        self.assertEqual(len(envois), 4); self.assertTrue(all(y - x == 86400 for x, y in zip(envois, envois[1:]))); self.assertIn("Tout va bien", m); self.assertIn("Ordres ouverts : 3", m); self.assertIn("- Or : ouvert à la hausse", m)
+        self.m.bougies = lambda s: []; self.t += 86400; self.assertIn("Attention", nuage.annonces.point(nuage.passage(d, "rien", 0, marche=self.m, collecte=actu, horloge=lambda: self.t)))
+
+    def test_alertes_telephone(self):
+        from bot.alertes import Alertes
+        recus, ok = [], [True]
+        def envoi(s, titre, texte):
+            if not ok[0]: raise OSError
+            recus.append(titre + "|" + texte)
+        self.t = self.t // 86400 * 86400 + 60; al = Alertes(self.bot, envoi); al.passe(); self.assertEqual(recus, [])
+        self.bot.lire_prix(); al.active(True); al.passe(); self.assertEqual(recus, [])
+        self.bot.lire_actualite(); self.t = 700 * BARRE + 60; self.bot.lire_prix(); self.bot.lire_bougies(); recus.clear()
+        ok[0] = False; al.passe(); self.assertEqual(recus, []); ok[0] = True      # un envoi raté est refait
+        al.passe(); m = [x for x in recus if "Achat :" in x]; self.assertEqual(len(m), 1); self.assertEqual(m[0].count("Achat"), 3); self.assertNotIn("**", m[0])
+        n = len(recus); al.passe(); self.assertEqual(len(recus), n)
+        al = Alertes(self.bot, envoi); al.passe(); self.assertEqual(len(recus), n)                                # pas de doublon après redémarrage
+        self.t += 3 * 3600; self.bot.lire_prix(); al.passe(); self.assertTrue(any("coupé pendant 3 heures" in x for x in recus[n:])); n = len(recus)
+        self.bot.erreur = "x"; al.passe(); self.assertEqual(len(recus), n); self.t += 700; al.passe(); al.passe(); self.assertIn("problème", recus[-1]); self.assertEqual(len(recus), n + 1)
+        self.bot.erreur = None; al.passe(); self.assertIn("fini", recus[-1]); n = len(recus)
+        self.bot.stop(); al.passe(); self.assertIn("en pause", recus[-1]); self.t += 7 * 86400; self.bot.lire_prix(); al.passe(); self.assertTrue(any("bilan de la semaine|Bilan" in x for x in recus))
+        self.bot.repartir(5000); n = len(recus); al.passe(); self.assertFalse(any("Achat" in x for x in recus[n:]))
+    def test_un_seul_meridian_et_relance(self):
+        from bot import garde
+        f = Path(self.d.name) / "verrou"; v = garde.verrou(f); self.assertIsNotNone(v); self.assertIsNone(garde.verrou(f)); v.close(); w = garde.verrou(f); self.assertIsNotNone(w); w.close()
+        c = Path(self.d.name) / "n"; prog = f"import sys,pathlib; p=pathlib.Path({str(c)!r}); n=int(p.read_text()) if p.exists() else 0; p.write_text(str(n+1)); sys.exit(1 if n<2 else 0)"
+        self.assertEqual(garde.permanent([sys.executable, "-c", prog], 0), 0); self.assertEqual(c.read_text(), "3")
+        import threading; e = threading.Event(); codes = []; self.bot.battement -= 1000; garde.surveille_blocage(self.bot, 600, lambda x: (codes.append(x), e.set()), .01); self.assertTrue(e.wait(3)); self.assertEqual(codes, [3])
+
+    def test_trop_peu_de_sources_donne_prudence(self):
+        from bot import actualite as A
+        vrai, vj = A.telecharge, A.telecharge_json; self.addCleanup(setattr, A, "telecharge", vrai); self.addCleanup(setattr, A, "telecharge_json", vj)
+        A.telecharge_json = lambda u: dict(data=[dict(value="50")]); bons = set(list(A.FLUX.values())[:3])
+        def t(u):
+            if u not in bons: raise OSError
+            return b"<rss><channel></channel></rss>"
+        A.telecharge = t; r = A.collecte(); self.assertIsNone(r["risque"]); self.assertIsNone(r["risque_or"])
+        self.bot.actu = r; self.assertEqual({self.bot.risque(s) for s in SYMS}, {VIGILANCE})
+        bons |= set(list(A.FLUX.values())[:4]); self.assertEqual(A.collecte()["risque"], 0)
+    def test_pannes_au_hasard_comptes_justes(self):
+        import random
+        r = random.Random(7); base = {s: 170.0 for s in SYMS}; fou = [False]
+        def bougies(s):
+            if r.random() < .2: raise ConnectionError("x")
+            n = self.t // BARRE; return [(k * BARRE, base[s] - (n - k) * .1, base[s] - (n - k) * .1 + .5, base[s] - (n - k) * .1 - .5, base[s] - (n - k) * .1) for k in range(n - 699, n + 1)]
+        def prix():
+            if r.random() < .2: raise ConnectionError("x")
+            fou[0] = not fou[0] and r.random() < .1      # un prix fou, jamais deux de suite
+            return {s: base[s] * (10 if fou[0] and s == "BTCUSDT" else 1) for s in SYMS}
+        self.m.bougies, self.m.prix = bougies, prix; b = self.bot
+        for k in range(700):
+            self.t += r.choice((15, 15, 900, 7200)); 
+            for s in SYMS: base[s] = max(80, base[s] * (1 + r.gauss(0, .012)))
+            try:
+                if r.random() < .3: b.lire_actualite()
+                b._cycle()
+            except ConnectionError: pass
+            if r.random() < .05: b.sauve(); b = self.nouveau()          # redémarrage
+            pf = b.pf; ouverts = sum(p["cout"] for p in pf.pos.values())
+            self.assertAlmostEqual(pf.cash + ouverts, pf.depart + sum(x["gain"] for x in pf.trades), 4); self.assertGreaterEqual(pf.cash, -1e-6)
+            self.assertTrue(all(o["prix"] < 5 * base[o["sym"]] for o in pf.ordres[-3:]))
+            if pf.etat == "arret": b.reprendre()
+        self.assertGreater(len(b.pf.trades), 5)
+
+    def test_prix_fou_apres_une_coupure(self):
+        self.bot.lire_actualite(); self.bot._cycle(); n = len(self.bot.ecole.eleves["large"].pf.pos); b = self.nouveau(); self.t += 7200
+        self.m.p = 17.0; b.lire_actualite(); b._cycle(); self.assertEqual(len(b.pf.pos), 3); self.assertEqual(len(b.ecole.eleves["large"].pf.pos), n)
+        self.t += 15; b._cycle(); self.assertFalse(b.pf.pos)      # confirmé par la lecture suivante : c'était un vrai krach
+
+    def marche_baisse(self):
+        self.m.p = 130.0; self.m.bougies = lambda s: [(k * BARRE, 200 - k * .1, 200.5 - k * .1, 199.5 - k * .1, 200 - k * .1) for k in range(701)]
+    def test_pari_a_la_baisse(self):
+        self.marche_baisse(); self.cycle(self.bot); pf = self.bot.pf; self.assertEqual({o["sens"] for o in pf.ordres}, {"baisse"}); self.assertEqual(len(pf.pos), 3)
+        for s, p in pf.pos.items(): self.assertLess(p["qte"], 0); self.assertGreater(p["stop"], 130)
+        self.assertLessEqual(pf.risque_ouvert(), .0151); v = pf.valeur(); self.assertAlmostEqual(v, 10000, delta=20)
+        json.dumps(self.bot.etat()); b2 = self.nouveau(); self.assertEqual(b2.pf, pf)
+        self.t += 15; self.m.p = 126.0; self.bot.lire_prix(); self.assertGreater(pf.valeur(), v)                       # le cours baisse : on gagne
+        self.t += 15; self.m.p = 135.0; self.bot.lire_prix(); self.t += 15; self.m.p = 141.0; self.bot.lire_prix()       # il remonte : le stop limite la perte
+        self.assertFalse(pf.pos); self.assertTrue(all(x["gain"] < 0 and x["pct"] < 0 for x in pf.trades)); self.assertGreater(pf.valeur(), 9700)
+        self.assertAlmostEqual(pf.cash, 10000 + sum(x["gain"] for x in pf.trades), 6)
+    def test_baisse_coupee_et_crise(self):
+        self.marche_baisse(); self.bot.parier_baisse(False); self.cycle(self.bot); self.assertFalse(self.bot.pf.pos); self.assertFalse(self.nouveau().baisse)
+        b = self.bot; b.parier_baisse(True); b.derniere = {}; b.lire_bougies(); q = b.pf.pos["BTCUSDT"]["qte"]; b.pf.actualite({"BTCUSDT": 90}, self.t); self.assertAlmostEqual(b.pf.pos["BTCUSDT"]["qte"], q / 2)
+        from bot import annonces; m = "".join(annonces.alertes(b, 0, 0, "actif")); self.assertIn("Pari à la baisse : Bitcoin", m); self.assertIn("Fin du pari à la baisse de la moitié", m)
+    def test_portage_et_levier(self):
+        r = Regles(baisse=1, risque=.2, levier=2, alloc=1); i = Indicateurs()
+        for k in range(700): i.ajoute(200 - k * .1, 200.5 - k * .1, 199.5 - k * .1, 200 - k * .1)
+        pf = Portefeuille(); [pf.tick(s, i.c[-1], 0) for s in SYMS]; [pf.decide(s, i, 0, regles=r) for s in SYMS]
+        self.assertEqual(len(pf.pos), 2); self.assertAlmostEqual(pf.exposition() / 10000, 2, delta=.02); v, e = pf.valeur(), pf.exposition()
+        [pf.tick(s, i.c[-1], 86400 * 30) for s in SYMS]; self.assertAlmostEqual(v - pf.valeur(), e * .009, delta=1)
+
+    def test_mise_a_jour(self):
+        import io, zipfile
+        from bot import maj
+        r = Path(self.d.name) / "app"; (r / "data").mkdir(parents=True); (r / "bot").mkdir(); (r / "VERSION").write_text("1"); (r / "meridian.py").write_text("vieux"); (r / "data/portefeuille.json").write_text("a moi")
+        def arch(plus={}, sans=(), code="pass"):
+            f = {"VERSION": "2", "meridian.py": code, "bot/direct.py": "x=1", "web/index.html": "<p>", **plus}; b = io.BytesIO()
+            with zipfile.ZipFile(b, "w") as z: [z.writestr("app-main/" + n, c) for n, c in f.items() if n not in sans]
+            return b.getvalue()
+        for mauvais in (arch({"../x": "1"}), arch({"data/portefeuille.json": "pirate"}), arch(sans=("bot/direct.py",)), arch(code="raise SystemExit(3)"), arch({"VERSION": "1"}), b"rien"):
+            with self.assertRaises(Exception): maj.installe(r, mauvais)
+            self.assertEqual((r / "meridian.py").read_text(), "vieux"); self.assertEqual(maj.actuelle(r), 1)
+        self.assertEqual(maj.installe(r, arch()), 2); self.assertEqual((r / "meridian.py").read_text(), "pass"); self.assertEqual((r / "data/portefeuille.json").read_text(), "a moi"); self.assertEqual((r / "data/avant-maj/meridian.py").read_text(), "vieux")
+
+if __name__ == "__main__": unittest.main()

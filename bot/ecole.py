@@ -1,0 +1,98 @@
+"""L'école : neuf élèves s'entraînent en même temps, chacun avec 10 000 $ fictifs et sa stratégie, sur les vrais cours.
+Ils ne touchent jamais au portefeuille principal, et aucun n'est promu automatiquement : un bon début ne prouve rien."""
+import json, math, os, threading
+from pathlib import Path
+from .strategie import BARRE, NORMAL, OR, PRINCIPAL, SYMS, Indicateurs, Portefeuille, Regles
+
+PLUS = tuple(c + "USDT" for c in ("XRP", "BNB", "LTC", "ADA", "XLM", "TRX", "SOL"))
+TOUS = SYMS + PLUS
+PAUSE_ARRET = 30 * 86400
+SAUT = 0.08
+ELEVES = {
+    "haussier":  ("Haussier", "Comme le bot principal, mais ne parie jamais à la baisse", SYMS, NORMAL),
+    "levier":    ("Levier", "Hausse et baisse, mise doublée quand la tendance est installée, positions jusqu'à 3 fois le capital", SYMS, Regles(baisse=0.5, aligne=True, levier=3.0, alloc=1.5, conviction=2.0)),
+    "solana":    ("Solana", "Comme le bot principal, avec Solana en plus", SYMS + ("SOLUSDT",), PRINCIPAL),
+    "large":     ("Large", "10 marchés à la fois, petites mises : 0,25 % risqué par ordre, 2 % au total", TOUS, Regles(risque=0.0025, risque_total=0.02)),
+    "audacieux": ("Audacieux", "10 marchés à la fois, grosses mises : 1 % par ordre, 4 % au total", TOUS, Regles(risque_total=0.04)),
+    "rapide":    ("Rapide", "Or, Bitcoin, Ethereum, avec des tendances plus courtes (15, 40 et 80 jours)", SYMS, Regles(moyennes=(90, 240, 480))),
+    "patient":   ("Patient", "Or, Bitcoin, Ethereum, attend un signal plus net avant de changer d'avis", SYMS, Regles(marge=2.0)),
+    "serre":     ("Stop serré", "Or, Bitcoin, Ethereum, coupe ses pertes plus tôt", SYMS, Regles(stop_atr=5)),
+    "or":        ("Orfèvre", "Ne trade que l'or", (OR,), Regles()),
+}
+
+class Eleve:
+    def __init__(self, d=None):
+        d = d or {}
+        self.pf = Portefeuille(**d["pf"]) if d else Portefeuille()
+        self.vus, self.courbe, self.pire, self.t_arret = d.get("vus", {}), d.get("courbe", []), d.get("pire", 0), d.get("t_arret", 0)
+    def to_dict(self): return dict(pf=self.pf.to_dict(), vus=self.vus, courbe=self.courbe, pire=self.pire, t_arret=self.t_arret)
+
+class Ecole:
+    def __init__(self, fichier, marche):
+        self.f, self.marche, self.verrou, self.absence = Path(fichier), marche, threading.RLock(), 300
+        self.debut, self.sauve_t, self.suspects, self.prix, self.prix_t = None, 0, {}, {}, 0
+        self.eleves = {k: Eleve() for k in ELEVES}
+        if self.f.exists():
+            try:
+                d = json.loads(self.f.read_text()); e = {k: Eleve(d["eleves"].get(k)) for k in ELEVES}
+                self.debut, self.eleves = d["debut"], e
+            except (ValueError, KeyError, TypeError, AttributeError): os.replace(self.f, self.f.with_name("abime-" + self.f.name))
+
+    def sauve(self, t):
+        tmp = self.f.with_suffix(".tmp"); tmp.write_text(json.dumps(dict(debut=self.debut, eleves={k: e.to_dict() for k, e in self.eleves.items()})))
+        os.replace(tmp, self.f); self.sauve_t = t
+
+    def filtre(self, prix, t):
+        """Un saut anormal doit être confirmé par la lecture suivante, comme pour le bot principal."""
+        bons = {}
+        for s, p in prix.items():
+            if not (math.isfinite(p) and p > 0): continue
+            v = self.prix.get(s) or next((e.pf.prix[s] for e in self.eleves.values() if s in e.pf.prix), None)   # dernier prix connu, même après un redémarrage
+            if v and abs(p / v - 1) > SAUT and not (s in self.suspects and abs(p / self.suspects[s] - 1) < 0.02): self.suspects[s] = p; continue
+            self.suspects.pop(s, None); bons[s] = p
+        self.prix.update(bons); self.prix_t = t
+        return bons
+
+    def cours(self, prix, t):
+        with self.verrou:
+            self.debut = self.debut or t; change = False; bons = self.filtre(prix, t)
+            for k, e in self.eleves.items():
+                if e.pf.etat == "arret" and t - e.t_arret >= PAUSE_ARRET: e.pf.reprendre()
+                avant = e.pf.etat
+                for s in ELEVES[k][2]:
+                    if s in bons: change |= e.pf.tick(s, bons[s], t)
+                if avant == "actif" and e.pf.etat == "arret": e.t_arret = t
+                e.pire = max(e.pire, e.pf.baisse())
+                if not e.courbe or t - e.courbe[-1][0] >= 3600: e.courbe = (e.courbe + [[t, round(e.pf.valeur(), 2)]])[-9000:]
+            if change or t - self.sauve_t >= 900: self.sauve(t)
+            return bons
+
+    def decisions(self, bons, t, risque):
+        """Une décision par marché et par élève à chaque clôture de 4 h."""
+        fin = t // BARRE * BARRE
+        if t - fin <= 5: return
+        for s in bons:
+            retard = [k for k, e in self.eleves.items() if s in ELEVES[k][2] and e.vus.get(s) != fin]
+            if not retard: continue
+            try: clos = [x for x in self.marche.bougies(s) if x[0] + BARRE <= t]
+            except Exception: continue          # un marché injoignable ne bloque pas les autres
+            if len(clos) < 600 or clos[-1][0] + BARRE != fin or any(not (0 < x[3] <= min(x[1], x[4]) and max(x[1], x[4]) <= x[2]) for x in clos): continue
+            with self.verrou:
+                for k in retard:
+                    e, r = self.eleves[k], ELEVES[k][3]; ind = Indicateurs(r.marge_de(s), r.moyennes)
+                    for x in clos: ind.ajoute(*x[1:])
+                    e.pf.decide(s, ind, t, risque(s), bons[s], r); e.vus[s] = fin
+                self.sauve(t)
+
+    def actualite(self, risque, t):
+        with self.verrou:
+            for k, e in self.eleves.items(): e.pf.actualite({s: risque(s) for s in ELEVES[k][2] if s in e.pf.prix}, t)
+
+    def etat(self):
+        with self.verrou:
+            out = []
+            for k, e in self.eleves.items():
+                pf, pas = e.pf, max(1, len(e.courbe) // 300); finis = [x for x in pf.trades if not x["partiel"]]
+                out.append(dict(id=k, v=pf.valeur(), pire=e.pire, etat=pf.etat, risque=pf.risque_ouvert(), expo=pf.exposition() / pf.valeur(), nt=len(finis), gagnants=sum(x["gain"] > 0 for x in finis),
+                    ouverts=[dict(p, sym=s, prix=pf.prix.get(s, p["entree"])) for s, p in pf.pos.items()], trades=pf.trades[-30:], courbe=e.courbe[:-1:pas] + e.courbe[-1:]))
+            return dict(debut=self.debut, eleves=out)

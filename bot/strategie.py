@@ -1,0 +1,214 @@
+"""Règles de décision et portefeuille. Le test historique et le direct utilisent EXACTEMENT ce code."""
+from dataclasses import dataclass, field, asdict
+
+OR = "PAXGUSDT"   # PAX Gold : un jeton adossé à une once d'or, coté 24 h/24
+SYMS = (OR, "BTCUSDT", "ETHUSDT")
+MARCHES = {"or": (OR,), "tout": SYMS, "cryptos": ("BTCUSDT", "ETHUSDT")}
+BARRE = 14400  # bougies de 4 heures
+
+# Réglages choisis avant le premier test, jamais retouchés pour embellir le résultat.
+MOYENNES = (120, 300, 600)   # 20, 50 et 100 jours
+ATR_N = 84                   # 14 jours
+STOP_ATR = 7                 # distance du stop, en amplitude moyenne de 4 h
+RISQUE = 0.01                # 1 % du capital au maximum perdu par trade (hors saut de cours)
+ALLOC_MAX = 0.5              # jamais plus de la moitié du capital sur une crypto
+FRAIS = 0.001                # 0,10 % par ordre
+GLISSE = 0.0005              # 0,05 % d'écart d'exécution
+ARRET = 0.10                 # arrêt complet à -10 % depuis le plus haut
+# Marge anti-hésitation autour des moyennes, en amplitude moyenne de 4 h. Refusée pour les cryptos
+# (moins de gain), adoptée pour l'or : choisie sur 2020-2023, confirmée sur 2024-2026.
+MARGES = {OR: 4.0}
+PORTAGE = 0.0001 / 28800     # coût d'emprunt : 0,01 % toutes les 8 h (environ 11 % par an) sur ce qui est emprunté
+REPOS = 18                   # 3 jours d'attente après un stop
+VIGILANCE, CRISE = 45, 75    # seuils du risque mondial
+
+
+@dataclass(frozen=True)
+class Regles:
+    """Un jeu de réglages. Le bot principal utilise NORMAL ; les élèves de l'entraînement en essaient d'autres."""
+    moyennes: tuple = MOYENNES
+    stop_atr: float = STOP_ATR
+    marge: float = None          # None : 4 pour l'or, 0 pour les cryptos
+    risque: float = RISQUE       # par trade
+    risque_total: float = 1.0    # somme des pertes possibles si tous les stops sautent ensemble
+    baisse: float = 0.0          # part du risque normal pour un pari à la baisse ; 0 : aucun
+    levier: float = 1.0          # total des positions, en multiple du capital, au maximum
+    alloc: float = ALLOC_MAX     # une position, en multiple du capital, au maximum
+    conviction: float = 1.0      # mise multipliée par ce nombre quand les 3 moyennes sont dans l'ordre
+    aligne: bool = False         # parier à la baisse seulement si les 3 moyennes sont dans l'ordre
+    def marge_de(self, s): return MARGES.get(s, 0.0) if self.marge is None else self.marge
+
+NORMAL = Regles()                             # à la hausse seulement
+PRINCIPAL = Regles(baisse=0.5, aligne=True)   # le bot principal : aussi à la baisse, demi-mise, si la baisse est installée
+
+class Indicateurs:
+    """Moyennes mobiles et amplitude, mises à jour bougie par bougie (aucun regard vers le futur)."""
+    def __init__(self, marge=0.0, moyennes=MOYENNES):
+        self.marge, self.moy = marge, moyennes
+        self.c, self.tr = [], []
+        self.sommes = [0.0] * len(moyennes)
+        self.str = 0.0
+        self.hausse = [False] * len(moyennes)
+
+    def ajoute(self, o, h, l, c):
+        tr = h - l if not self.c else max(h, self.c[-1]) - min(l, self.c[-1])
+        self.c.append(c); self.tr.append(tr); self.str += tr
+        if len(self.tr) > ATR_N: self.str -= self.tr[-ATR_N - 1]
+        for i, n in enumerate(self.moy):
+            self.sommes[i] += c
+            if len(self.c) > n: self.sommes[i] -= self.c[-n - 1]
+            # Une tendance ne change d'avis que si le cours franchit nettement la moyenne.
+            m, marge = self.sommes[i] / min(len(self.c), n), self.marge * self.atr
+            if c > m + marge: self.hausse[i] = True
+            elif c < m - marge or self.marge == 0: self.hausse[i] = False
+
+    @property
+    def pret(self): return len(self.c) >= max(self.moy)
+    @property
+    def atr(self): return self.str / min(len(self.tr), ATR_N)
+    @property
+    def moyennes(self): return [s / n for s, n in zip(self.sommes, self.moy)]
+    @property
+    def score(self): return sum(self.hausse)
+    def alignees(self, sens):
+        """Les moyennes courte, normale et longue sont dans l'ordre d'une hausse (1) ou d'une baisse (-1) installée."""
+        m = self.moyennes; return all((a - b) * sens > 0 for a, b in zip(m, m[1:]))
+
+
+@dataclass
+class Portefeuille:
+    depart: float = 10000.0
+    cash: float = 10000.0
+    pos: dict = field(default_factory=dict)      # sym -> {qte, entree, stop, haut, t, cout}
+    prix: dict = field(default_factory=dict)
+    repos: dict = field(default_factory=dict)    # sym -> heure avant laquelle on n'achète pas
+    sommet: float = 10000.0
+    etat: str = "actif"                          # actif | pause | arret
+    crise: bool = False                          # anciennes sauvegardes
+    crises: dict = field(default_factory=dict)   # sym -> crise en cours
+    trades: list = field(default_factory=list)
+    ordres: list = field(default_factory=list)
+
+    def valeur(self):
+        return self.cash + sum(p["qte"] * self.prix.get(s, p["entree"]) for s, p in self.pos.items())
+
+    def baisse(self):
+        return 1 - self.valeur() / self.sommet
+
+    def to_dict(self): return asdict(self)
+
+    def risque_ouvert(self):
+        """Part du capital perdue si tous les stops étaient touchés maintenant."""
+        return sum(max(0, p["qte"] * (self.prix.get(s, p["entree"]) - p["stop"])) for s, p in self.pos.items()) / self.valeur()
+
+    def exposition(self):
+        """Total des positions, à la hausse et à la baisse, en dollars."""
+        return sum(abs(p["qte"]) * self.prix.get(s, p["entree"]) for s, p in self.pos.items())
+
+    # --- ordres ---------------------------------------------------------
+    # Un pari à la baisse est une quantité négative : on vend d'abord, on rachète ensuite. Les mêmes comptes servent aux deux sens.
+    def _ouvre(self, s, prix, dist, t, facteur, raison, regles=NORMAL, sens=1):
+        px = prix * (1 + GLISSE * sens)
+        cap = self.valeur()
+        # Risque réel par unité : distance au stop + frais et glissement à l'entrée et à la sortie.
+        perte = dist + sens * (px - prix) + px * FRAIS + (prix - sens * dist) * (GLISSE + FRAIS)
+        libre = regles.levier * cap - self.exposition()
+        montant = min(cap * min(regles.risque * facteur, regles.risque_total - self.risque_ouvert()) / perte * px, cap * regles.alloc, libre / (1 + FRAIS))
+        if montant < 10: return None
+        q, cout = sens * montant / px, sens * montant + montant * FRAIS
+        self.cash -= cout
+        self.pos[s] = dict(qte=q, entree=px, stop=prix - sens * dist, haut=prix, t=t, cout=cout, tp=t)
+        return self._note("achat" if sens > 0 else "baisse", s, q, px, t, raison)
+
+    def _vend(self, s, prix, t, raison, part=1.0):
+        """Ferme tout ou partie d'une position, dans un sens ou dans l'autre."""
+        p = self.pos[s]; sens = 1 if p["qte"] > 0 else -1; px = prix * (1 - GLISSE * sens)
+        q, cout = p["qte"] * part, p["cout"] * part
+        net = q * px * (1 - FRAIS * sens)
+        self.cash += net
+        self.trades.append(dict(sym=s, t0=p["t"], t1=t, entree=p["entree"], sortie=px, gain=net - cout,
+                                pct=(net - cout) / abs(cout), raison=raison, partiel=part < 1, qte=q, mise=abs(cout)))
+        if part < 1: p["qte"] -= q; p["cout"] -= cout
+        else: del self.pos[s]
+        return self._note("vente" if sens > 0 else "rachat", s, q, px, t, raison)
+
+    def _portage(self, s, t, prix):
+        """Coût d'emprunt : toute la position à la baisse, et la part à la hausse qui dépasse le capital."""
+        p = self.pos[s]; dt, p["tp"] = t - p.get("tp", t), t
+        if dt <= 0: return
+        v = abs(p["qte"]) * prix
+        emprunt = v if p["qte"] < 0 else min(v, max(0, -self.cash)) if self.cash < 0 else 0
+        if emprunt: c = emprunt * PORTAGE * dt; self.cash -= c; p["cout"] += c
+
+    def _note(self, sens, s, q, px, t, raison):
+        o = dict(t=t, sens=sens, sym=s, qte=q, prix=px, raison=raison)
+        self.ordres.append(o)
+        return o
+
+    def tout_vendre(self, t, raison):
+        for s in list(self.pos): self._vend(s, self.prix[s], t, raison)
+
+    # --- vie du bot -----------------------------------------------------
+    def tick(self, s, prix, t, bas=None, ouverture=None, haut=None):
+        """Nouveau cours : protège la position. Renvoie True si quelque chose a été vendu."""
+        self.prix[s] = prix
+        p, vendu = self.pos.get(s), False
+        if p: self._portage(s, t, prix)
+        long = p and p["qte"] > 0
+        if p and ((prix if bas is None else bas) <= p["stop"] if long else (prix if haut is None else haut) >= p["stop"]):
+            sortie = (min if long else max)(p["stop"], prix if ouverture is None else ouverture)
+            self._vend(s, sortie, t, "stop de protection touché")
+            self.repos[s] = t + REPOS * BARRE
+            vendu = True
+        self.sommet = max(self.sommet, self.valeur())
+        if self.etat == "actif" and self.baisse() >= ARRET:
+            self.tout_vendre(t, "arrêt complet : -10 % depuis le plus haut")
+            self.etat, vendu = "arret", True
+        return vendu
+
+    def decide(self, s, ind, t, risque=0, cours=None, regles=NORMAL):
+        """À la clôture d'une bougie. Renvoie (action, explication).
+        cours : prix réel du moment en direct (le signal vient de la clôture, l'ordre part au cours actuel)."""
+        prix, p = cours or ind.c[-1], self.pos.get(s)
+        if self.etat == "arret": return "ARRÊT", "Le bot a perdu 10 % depuis son plus haut. Il attend ta décision."
+        if self.etat == "pause": return "PAUSE", "Tu as mis le bot en pause."
+        if not ind.pret: return "ATTENDRE", "Pas encore assez d'historique (100 jours nécessaires)."
+        sc = ind.score
+        tend = f"le cours est au-dessus de {sc} de ses 3 tendances (20, 50 et 100 jours)"
+        if p and p["qte"] < 0:
+            if sc >= 2:
+                self._vend(s, prix, t, "la baisse s'est cassée")
+                return "RACHETER", f"La baisse s'est cassée : {tend}. Le pari à la baisse est fermé."
+            p["haut"] = min(p["haut"], prix)
+            p["stop"] = min(p["stop"], p["haut"] + regles.stop_atr * ind.atr)
+            return "GARDER", f"La baisse tient : {tend}. Le stop suit le cours vers le bas."
+        if p:
+            if sc <= 1:
+                self._vend(s, prix, t, "la tendance s'est cassée")
+                return "VENDRE", f"La tendance s'est cassée : {tend}."
+            p["haut"] = max(p["haut"], prix)
+            p["stop"] = max(p["stop"], p["haut"] - regles.stop_atr * ind.atr)
+            return "GARDER", f"La hausse tient : {tend}. Le stop suit le cours."
+        if risque >= CRISE: return "ATTENDRE", "Actualité trop risquée : aucun nouvel achat."
+        if t < self.repos.get(s, 0): return "ATTENDRE", "Un stop vient d'être touché : 3 jours de repos avant de racheter."
+        sens = 1 if sc == 3 else -1 if sc == 0 and regles.baisse and (not regles.aligne or ind.alignees(-1)) else 0
+        if not sens: return "ATTENDRE", f"Pas assez net : {tend}. Il en faut 3 pour acheter{', 0 avec une baisse installée pour parier à la baisse' if regles.baisse else ''}."
+        if regles.risque_total - self.risque_ouvert() < regles.risque / 4: return "ATTENDRE", "Signal d'achat, mais assez de risque déjà engagé sur les autres positions."
+        demi = risque >= VIGILANCE
+        fort = regles.conviction != 1 and ind.alignees(sens)
+        f = (0.5 if demi else 1) * (regles.conviction if fort else 1) * (regles.baisse if sens < 0 else 1)
+        o = self._ouvre(s, prix, regles.stop_atr * ind.atr, t, f, f"{'hausse' if sens > 0 else 'baisse'} confirmée sur les 3 tendances" + (", tendance installée : mise plus forte" if fort else ""), regles, sens)
+        if not o: return "ATTENDRE", "Signal d'achat, mais plus assez d'argent disponible."
+        if sens < 0: return "PARIER À LA BAISSE", "Baisse confirmée sur les 3 tendances : il gagne si le cours descend." + (" Mise divisée par deux à cause de l'actualité." if demi else "")
+        return "ACHETER", "Hausse confirmée sur les 3 tendances." + (" Mise divisée par deux à cause de l'actualité." if demi else "")
+
+    def actualite(self, risques, t):
+        """risques : {sym: 0-100}. En crise, on allège de moitié, une seule fois par crise."""
+        for s, r in risques.items():
+            if r >= CRISE and not self.crises.get(s):
+                self.crises[s] = True
+                if self.etat == "actif" and s in self.pos: self._vend(s, self.prix[s], t, "actualité de crise : position réduite de moitié", 0.5)
+            elif r < VIGILANCE: self.crises[s] = False
+
+    def reprendre(self):
+        self.sommet, self.etat = self.valeur(), "actif"
