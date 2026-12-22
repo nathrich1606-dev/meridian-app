@@ -12,6 +12,9 @@ Mets le téléphone sur le même Wi-Fi, clique sur « Sur mon téléphone » dan
 
 Rien d'autre à installer, aucun compte, aucune clé.
 
+## Le carnet, avec Obsidian
+Le bot écrit ses notes dans le dossier `Carnet Obsidian` : une note par trade avec la situation de départ, le résultat et la cause probable, une page par mois avec les profits et les pertes, et une page « Leçons ». Dans Obsidian, choisis « Ouvrir un dossier comme coffre » et prends ce dossier. Tu peux écrire sous « Tes notes » dans chaque page : le bot n'y touche jamais. Le bouton « Carnet » de la page donne le chemin exact.
+
 ## Mettre à jour
 Quand une nouvelle version existe, un bouton « Mettre à jour » apparaît sur la page, sur l'ordinateur seulement. Meridian télécharge la version publique, vérifie qu'elle démarre, remplace ses fichiers et repart. Tes fichiers personnels ne sont pas touchés, et l'ancienne version est gardée dans `data/avant-maj`.
 
@@ -37,9 +40,11 @@ Pour agir sur le bot : onglet Actions, « Meridian », « Run workflow », puis 
 Sur la page « Le bot » : or seul, or, Bitcoin et Ethereum (réglage de départ, jusqu'à 3 ordres à la fois), ou cryptos. Si tu changes, une position déjà ouverte reste surveillée jusqu'à sa vente. L'or est suivi par PAX Gold (PAXG), un jeton adossé à une once d'or.
 
 ## L'école
-Neuf élèves tradent en même temps que le bot principal, chacun avec 10 000 $ fictifs et sa stratégie, jusqu'à 10 marchés à la fois. L'un utilise un levier, un autre ajoute Solana, un autre ne parie qu'à la hausse. Ils tournent tant que Meridian est lancé. Aucun n'est promu tout seul. `python3 outils/entrainement.py` refait tout l'entraînement sur le passé (il télécharge les données la première fois).
+Onze élèves tradent en même temps que le bot principal, chacun avec 10 000 $ fictifs et sa stratégie, jusqu'à 10 marchés à la fois. L'un utilise un levier, un autre ajoute Solana, un autre ne parie qu'à la hausse. Ils tournent tant que Meridian est lancé. Aucun n'est promu tout seul. `python3 outils/entrainement.py` refait tout l'entraînement sur le passé (il télécharge les données la première fois).
 
 ## Idées testées et rejetées
+- Réduire la mise quand des paris semblables ont perdu : moins de gain dans presque tous les réglages, avant et après 2023. À l'école : Mémoire. `python3 outils/test_memoire.py` refait ce test.
+- Miser plus quand le marché est calme : plus de gain, mais la pire chute dépasse 10 %. À l'école : Calme.
 - Levier dans le bot principal : à risque égal, il ne change rien, car les mises n'atteignent jamais le plafond. Avec des mises plus fortes quand la tendance est installée, le résultat baisse et la pire chute dépasse 10 %. `python3 outils/test_baisse.py` refait ce test.
 - Solana, Link, BNB, XRP, Avax ou Doge dans le bot principal : plus de gain, mais des pires chutes de 9 à 17 %. Solana est à l'école.
 - Ne pas acheter (ou acheter moitié moins) dans les 24 h avant une décision de la Fed : l'or bouge bien plus ces jours-là, mais la règle ne fait pas mieux que des dates tirées au hasard. Le calendrier sert donc seulement d'information. `python3 outils/test_calendrier.py` refait ce test. Les dates sont dans `bot/calendrier.py`, à compléter chaque année.

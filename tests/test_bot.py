@@ -355,4 +355,25 @@ class Direct(unittest.TestCase):
             self.assertEqual((r / "meridian.py").read_text(), "vieux"); self.assertEqual(maj.actuelle(r), 1)
         self.assertEqual(maj.installe(r, arch()), 2); self.assertEqual((r / "meridian.py").read_text(), "pass"); self.assertEqual((r / "data/portefeuille.json").read_text(), "a moi"); self.assertEqual((r / "data/avant-maj/meridian.py").read_text(), "vieux")
 
+    def test_carnet(self):
+        from bot.carnet import Carnet
+        self.marche_baisse(); self.cycle(self.bot); c = Carnet(self.bot, Path(self.d.name) / "carnet"); c.tout()
+        lit = lambda: {str(f.relative_to(c.d)).replace("\\", "/"): f.read_text(encoding="utf-8") for f in c.d.rglob("*.md")}
+        a = lit(); btc = next(k for k in a if "Bitcoin baisse" in k); self.assertEqual(sum(k.startswith("Trades/") for k in a), 3); self.assertIn("état: ouvert", a[btc]); self.assertIn("Pourquoi je suis entré", a[btc])
+        (c.d / btc).write_text(a[btc] + "\nma remarque", encoding="utf-8"); (c.d / "Leçons.md").write_text("tout effacé", encoding="utf-8")
+        for p in (126.0, 135.0, 141.0): self.t += 15; self.m.p = p; self.bot.lire_prix()
+        c.tout(); b = lit(); self.assertIn("état: perdu", b[btc]); self.assertTrue(b[btc].endswith("ma remarque")); self.assertIn("Pourquoi ça n’a pas marché", b[btc]); self.assertEqual(b["Leçons (ta version).md"], "tout effacé")
+        self.assertEqual(sum(k.startswith("Mois/") for k in b), 1); self.assertFalse([k for k in b if set(k) & set(':*?"<>|')])
+        liens = {x.split("]]")[0] for v in b.values() for x in v.split("[[")[1:]}; self.assertLessEqual(liens, {k.split("/")[-1][:-3] for k in b})
+        t0 = {f: f.stat().st_mtime_ns for f in c.d.rglob("*.md")}; c.tout(); self.assertEqual(t0, {f: f.stat().st_mtime_ns for f in c.d.rglob("*.md")})      # rien de neuf, rien de réécrit
+        for x in self.bot.pf.trades: self.assertLess(x["r"], 0); self.assertGreater(x["mieux"], 0); self.assertGreater(x["creux"], -2)
+        for s, p in self.bot.pf.pos.items(): p.pop("r0")
+        for x in self.bot.pf.trades: [x.pop(k) for k in ("ctx", "r", "mieux", "creux")]           # anciennes sauvegardes
+        c.tout(); self.assertIn("Trade ancien", lit()[btc])
+    def test_memoire(self):
+        from bot import memoire
+        def lot(r, n): return [dict(sym="BTCUSDT", qte=1, ctx=dict(agite=.5), r=r)] * n
+        k = ("BTCUSDT", True, False); self.assertEqual([memoire.avis(lot(-1, 9), k), memoire.avis(lot(-1, 10), k), memoire.avis(lot(1, 40), k), memoire.avis(lot(-1, 40), ("BTCUSDT", False, False)), memoire.avis([dict(sym="BTCUSDT", qte=1)] * 20, k)], [1, .5, 1, 1, 1])
+        self.assertGreater(len(memoire.anciens()), 200)
+
 if __name__ == "__main__": unittest.main()

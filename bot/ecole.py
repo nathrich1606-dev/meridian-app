@@ -1,7 +1,8 @@
-"""L'école : neuf élèves s'entraînent en même temps, chacun avec 10 000 $ fictifs et sa stratégie, sur les vrais cours.
+"""L'école : onze élèves s'entraînent en même temps, chacun avec 10 000 $ fictifs et sa stratégie, sur les vrais cours.
 Ils ne touchent jamais au portefeuille principal, et aucun n'est promu automatiquement : un bon début ne prouve rien."""
 import json, math, os, threading
 from pathlib import Path
+from . import memoire
 from .strategie import BARRE, NORMAL, OR, PRINCIPAL, SYMS, Indicateurs, Portefeuille, Regles
 
 PLUS = tuple(c + "USDT" for c in ("XRP", "BNB", "LTC", "ADA", "XLM", "TRX", "SOL"))
@@ -9,6 +10,8 @@ TOUS = SYMS + PLUS
 PAUSE_ARRET = 30 * 86400
 SAUT = 0.08
 ELEVES = {
+    "memoire":   ("Mémoire", "Comme le bot principal, mais relit ses trades passés et divise la mise par deux quand les paris semblables ont perdu", SYMS, Regles(baisse=0.5, aligne=True, memoire=True)),
+    "calme":     ("Calme", "Comme le bot principal, mais mise 1,5 fois plus quand le marché est calme et 0,75 fois quand il est agité", SYMS, Regles(baisse=0.5, aligne=True, calme=1.5, agite=0.75)),
     "haussier":  ("Haussier", "Comme le bot principal, mais ne parie jamais à la baisse", SYMS, NORMAL),
     "levier":    ("Levier", "Hausse et baisse, mise doublée quand la tendance est installée, positions jusqu'à 3 fois le capital", SYMS, Regles(baisse=0.5, aligne=True, levier=3.0, alloc=1.5, conviction=2.0)),
     "solana":    ("Solana", "Comme le bot principal, avec Solana en plus", SYMS + ("SOLUSDT",), PRINCIPAL),
@@ -31,7 +34,7 @@ class Ecole:
     def __init__(self, fichier, marche):
         self.f, self.marche, self.verrou, self.absence = Path(fichier), marche, threading.RLock(), 300
         self.debut, self.sauve_t, self.suspects, self.prix, self.prix_t = None, 0, {}, {}, 0
-        self.eleves = {k: Eleve() for k in ELEVES}
+        self.eleves = {k: Eleve() for k in ELEVES}; self.souvenirs = memoire.anciens()
         if self.f.exists():
             try:
                 d = json.loads(self.f.read_text()); e = {k: Eleve(d["eleves"].get(k)) for k in ELEVES}
@@ -81,7 +84,7 @@ class Ecole:
                 for k in retard:
                     e, r = self.eleves[k], ELEVES[k][3]; ind = Indicateurs(r.marge_de(s), r.moyennes)
                     for x in clos: ind.ajoute(*x[1:])
-                    e.pf.decide(s, ind, t, risque(s), bons[s], r); e.vus[s] = fin
+                    e.pf.decide(s, ind, t, risque(s), bons[s], r, self.souvenirs); e.vus[s] = fin
                 self.sauve(t)
 
     def actualite(self, risque, t):

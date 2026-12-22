@@ -26,6 +26,7 @@ def fichiers(brut):
             if i.is_dir(): continue
             p = PurePosixPath(i.filename).parts[1:]
             if not p or any(x in ("", ".", "..") or "\\" in x or ":" in x for x in p) or PurePosixPath(i.filename).is_absolute(): raise ValueError("chemin refusé")
+            if p[0] == "Carnet Obsidian": raise ValueError("carnet personnel dans l'archive")
             if p[0] == "data" and p[-1].startswith(PERSONNEL): raise ValueError("fichier personnel dans l'archive")
             out["/".join(p)] = z.read(i)
     if not {"VERSION", "meridian.py", "bot/direct.py", "web/index.html"} <= out.keys(): raise ValueError("archive incomplète")

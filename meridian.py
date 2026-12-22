@@ -3,6 +3,7 @@ if sys.version_info < (3, 9): sys.exit("Il faut Python 3.9 ou plus récent : htt
 from pathlib import Path
 from bot import garde, maj
 from bot.alertes import Alertes
+from bot.carnet import Carnet
 from bot.direct import Bot
 from bot.reseau import telecharge_json
 from bot.serveur import cree
@@ -24,12 +25,12 @@ def main():
         url = deja_lance(); print(f"\n  Meridian tourne déjà{' : ' + url if url else ''}. Celui-ci se ferme, rien n'est perdu.\n", flush=True)
         if url and navigateur: webbrowser.open(url)
         sys.exit(garde.DEJA)
-    bot = Bot(); bot.alertes = Alertes(bot)
+    bot = Bot(); bot.alertes = Alertes(bot); bot.carnet = Carnet(bot)
     for port in PORTS:
         try: srv = cree(bot, port); break
         except OSError: continue
     else: sys.exit("Aucun port libre.")
-    bot.tourne(); bot.alertes.tourne(); eveille = garde.reste_eveille(); url = f"http://127.0.0.1:{port}"
+    bot.tourne(); bot.alertes.tourne(); bot.carnet.tourne(); eveille = garde.reste_eveille(); url = f"http://127.0.0.1:{port}"
     garde.surveille_blocage(bot)
     print(f"\n  MERIDIAN (version {maj.actuelle()}) tourne : {url}\n  Argent fictif. Laisse cette fenêtre ouverte (tu peux la réduire). Ctrl+C pour arrêter.\n" + ("  Mise en veille automatique bloquée tant que Meridian tourne.\n" if eveille else ""), flush=True)
     if navigateur: threading.Timer(1, webbrowser.open, [url]).start()

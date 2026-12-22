@@ -1,5 +1,6 @@
 """Règles de décision et portefeuille. Le test historique et le direct utilisent EXACTEMENT ce code."""
 from dataclasses import dataclass, field, asdict
+from . import memoire
 
 OR = "PAXGUSDT"   # PAX Gold : un jeton adossé à une once d'or, coté 24 h/24
 SYMS = (OR, "BTCUSDT", "ETHUSDT")
@@ -36,6 +37,9 @@ class Regles:
     alloc: float = ALLOC_MAX     # une position, en multiple du capital, au maximum
     conviction: float = 1.0      # mise multipliée par ce nombre quand les 3 moyennes sont dans l'ordre
     aligne: bool = False         # parier à la baisse seulement si les 3 moyennes sont dans l'ordre
+    calme: float = 1.0           # mise multipliée quand le marché bouge moins que sur ses 100 derniers jours
+    agite: float = 1.0           # et quand il bouge plus
+    memoire: bool = False        # demi-mise si les paris semblables ont perdu
     def marge_de(self, s): return MARGES.get(s, 0.0) if self.marge is None else self.marge
 
 NORMAL = Regles()                             # à la hausse seulement
@@ -66,6 +70,10 @@ class Indicateurs:
     def pret(self): return len(self.c) >= max(self.moy)
     @property
     def atr(self): return self.str / min(len(self.tr), ATR_N)
+    @property
+    def agitation(self):
+        """Mouvements des 14 derniers jours, comparés à ceux des 100 derniers : au-dessus de 1, le marché est agité."""
+        l = self.tr[-600:]; return self.atr / (sum(l) / len(l))
     @property
     def moyennes(self): return [s / n for s, n in zip(self.sommes, self.moy)]
     @property
@@ -107,7 +115,7 @@ class Portefeuille:
 
     # --- ordres ---------------------------------------------------------
     # Un pari à la baisse est une quantité négative : on vend d'abord, on rachète ensuite. Les mêmes comptes servent aux deux sens.
-    def _ouvre(self, s, prix, dist, t, facteur, raison, regles=NORMAL, sens=1):
+    def _ouvre(self, s, prix, dist, t, facteur, raison, regles=NORMAL, sens=1, ctx=None):
         px = prix * (1 + GLISSE * sens)
         cap = self.valeur()
         # Risque réel par unité : distance au stop + frais et glissement à l'entrée et à la sortie.
@@ -117,7 +125,7 @@ class Portefeuille:
         if montant < 10: return None
         q, cout = sens * montant / px, sens * montant + montant * FRAIS
         self.cash -= cout
-        self.pos[s] = dict(qte=q, entree=px, stop=prix - sens * dist, haut=prix, t=t, cout=cout, tp=t)
+        self.pos[s] = dict(qte=q, entree=px, stop=prix - sens * dist, haut=prix, t=t, cout=cout, tp=t, ctx=ctx, r0=dist, mieux=prix, creux=prix)
         return self._note("achat" if sens > 0 else "baisse", s, q, px, t, raison)
 
     def _vend(self, s, prix, t, raison, part=1.0):
@@ -126,8 +134,10 @@ class Portefeuille:
         q, cout = p["qte"] * part, p["cout"] * part
         net = q * px * (1 - FRAIS * sens)
         self.cash += net
+        en_r = lambda x: (x - p["entree"]) * sens / p["r0"]      # en fois le risque pris au départ
+        suivi = dict(ctx=p.get("ctx"), r=(net - cout) / abs(q) / p["r0"], mieux=en_r(p["mieux"]), creux=en_r(p["creux"])) if p.get("r0") else {}
         self.trades.append(dict(sym=s, t0=p["t"], t1=t, entree=p["entree"], sortie=px, gain=net - cout,
-                                pct=(net - cout) / abs(cout), raison=raison, partiel=part < 1, qte=q, mise=abs(cout)))
+                                pct=(net - cout) / abs(cout), raison=raison, partiel=part < 1, qte=q, mise=abs(cout), **suivi))
         if part < 1: p["qte"] -= q; p["cout"] -= cout
         else: del self.pos[s]
         return self._note("vente" if sens > 0 else "rachat", s, q, px, t, raison)
@@ -155,6 +165,9 @@ class Portefeuille:
         p, vendu = self.pos.get(s), False
         if p: self._portage(s, t, prix)
         long = p and p["qte"] > 0
+        if p and p.get("r0"):
+            b, h = prix if bas is None else bas, prix if haut is None else haut
+            p["mieux"] = max(p["mieux"], h) if long else min(p["mieux"], b); p["creux"] = min(p["creux"], b) if long else max(p["creux"], h)
         if p and ((prix if bas is None else bas) <= p["stop"] if long else (prix if haut is None else haut) >= p["stop"]):
             sortie = (min if long else max)(p["stop"], prix if ouverture is None else ouverture)
             self._vend(s, sortie, t, "stop de protection touché")
@@ -166,7 +179,7 @@ class Portefeuille:
             self.etat, vendu = "arret", True
         return vendu
 
-    def decide(self, s, ind, t, risque=0, cours=None, regles=NORMAL):
+    def decide(self, s, ind, t, risque=0, cours=None, regles=NORMAL, souvenirs=()):
         """À la clôture d'une bougie. Renvoie (action, explication).
         cours : prix réel du moment en direct (le signal vient de la clôture, l'ordre part au cours actuel)."""
         prix, p = cours or ind.c[-1], self.pos.get(s)
@@ -197,7 +210,10 @@ class Portefeuille:
         demi = risque >= VIGILANCE
         fort = regles.conviction != 1 and ind.alignees(sens)
         f = (0.5 if demi else 1) * (regles.conviction if fort else 1) * (regles.baisse if sens < 0 else 1)
-        o = self._ouvre(s, prix, regles.stop_atr * ind.atr, t, f, f"{'hausse' if sens > 0 else 'baisse'} confirmée sur les 3 tendances" + (", tendance installée : mise plus forte" if fort else ""), regles, sens)
+        ctx = dict(agite=round(ind.agitation, 3), elan=round(abs(prix - ind.moyennes[-1]) / ind.atr, 1), actu=risque)
+        f *= regles.agite if ctx["agite"] > 1 else regles.calme
+        if regles.memoire: f *= memoire.avis([*souvenirs, *self.trades], (s, sens > 0, ctx["agite"] > 1))
+        o = self._ouvre(s, prix, regles.stop_atr * ind.atr, t, f, f"{'hausse' if sens > 0 else 'baisse'} confirmée sur les 3 tendances" + (", tendance installée : mise plus forte" if fort else ""), regles, sens, ctx)
         if not o: return "ATTENDRE", "Signal d'achat, mais plus assez d'argent disponible."
         if sens < 0: return "PARIER À LA BAISSE", "Baisse confirmée sur les 3 tendances : il gagne si le cours descend." + (" Mise divisée par deux à cause de l'actualité." if demi else "")
         return "ACHETER", "Hausse confirmée sur les 3 tendances." + (" Mise divisée par deux à cause de l'actualité." if demi else "")

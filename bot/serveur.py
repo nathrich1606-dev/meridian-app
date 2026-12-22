@@ -55,6 +55,9 @@ def cree(bot, port, cle=None, adresse="0.0.0.0", relance=lambda: os._exit(maj.RE
                 ip = ip_locale()
                 return self.envoie(200, json.dumps(dict(url=f"http://{ip}:{self.server.server_port}/?cle={cle}" if ip and not ip.startswith("127.") else None)).encode())
             if c == "/api/alertes": return self.envoie(200, json.dumps(bot.alertes.etat()).encode()) if self.ici() and bot.alertes else self.envoie(403, b"{}")
+            if c == "/api/carnet":           # le chemin du dossier ne sort pas de l'ordinateur
+                k = getattr(bot, "carnet", None)
+                return self.envoie(200, json.dumps(dict(dossier=str(k.d), erreur=k.erreur)).encode()) if self.ici() and k else self.envoie(403, b"{}")
             if c == "/api/maj": return self.envoie(200, json.dumps(maj.etat()).encode()) if self.ici() else self.envoie(403, b"{}")
             if c == "/api/etat": return self.envoie(200, json.dumps({**bot.etat(), "ici": self.ici()}).encode())
             if c == "/api/ecole": return self.envoie(200, json.dumps(bot.ecole.etat()).encode())

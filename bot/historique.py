@@ -85,6 +85,8 @@ def main():
     r["commun"] = dict(debut=commun, **{k: {c: rapport(s, commun)[c] for c in ("bot", "garder", "trades")} for k, s in MARCHES.items()})
     r["commun"]["hausse"] = {k: rapport(s, commun, NORMAL)["bot"] for k, s in MARCHES.items()}
     (DATA / "rapport.json").write_text(json.dumps(r))
+    t = simule(syms=SYMS, regles=PRINCIPAL)[0].trades      # la mémoire de départ, tous les trades du passé
+    (DATA / "memoire.json").write_text(json.dumps([dict(sym=x["sym"], qte=1 if x["qte"] > 0 else -1, t1=x["t1"], gain=round(x["gain"], 2), raison=x["raison"], ctx=x["ctx"], **{k: round(x[k], 3) for k in ("r", "mieux", "creux")}) for x in t], separators=(",", ":")))
     for k, s in MARCHES.items(): (DATA / f"replay-{k}.json").write_text(json.dumps(replay(s), separators=(",", ":")))
     print(json.dumps(r["commun"], indent=1)); print({k: (r[k]["bot"], r[k]["trades"], r[k]["gagnants"]) for k in MARCHES})
 
