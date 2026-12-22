@@ -19,7 +19,7 @@ Le bot écrit ses notes dans le dossier `Carnet Obsidian` : une note par trade a
 Fais tourner la Terre à la souris ou au doigt, et touche une ville ou un point chaud pour sa fiche. La zone claire est celle où il fait jour en ce moment. Les trois lunes sont l'or, Bitcoin et Ethereum : touche-les pour voir leur analyse. En plein écran, la visite se fait toute seule. Les effets et les sons se règlent dans « Réglages ».
 
 ## Mettre à jour
-Quand une nouvelle version existe, un bouton « Mettre à jour » apparaît sur la page, sur l'ordinateur seulement. Meridian télécharge la version publique, vérifie qu'elle démarre, remplace ses fichiers et repart. Tes fichiers personnels ne sont pas touchés, et l'ancienne version est gardée dans `data/avant-maj`.
+Quand une nouvelle version existe, un bouton « Mettre à jour » apparaît sur la page, sur l'ordinateur seulement. Meridian télécharge la version publique, vérifie qu'elle démarre, remplace ses fichiers et repart. Si le bouton ne marche pas, double-clique sur `Mettre a jour (Windows).bat`. Tes fichiers personnels ne sont pas touchés, et l'ancienne version est gardée dans `data/avant-maj`.
 
 ## Le laisser allumé jour et nuit (Windows)
 1. Double-clique sur `Demarrage automatique (Windows).bat`, une seule fois. Meridian tourne alors dans une fenêtre réduite, se relance s'il plante et démarre quand tu ouvres ta session Windows. `Annuler le demarrage automatique (Windows).bat` fait l'inverse.

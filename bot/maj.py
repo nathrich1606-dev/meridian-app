@@ -1,6 +1,6 @@
 """Mise à jour en un clic : télécharge la dernière version publique, l'essaie à part, puis remplace les fichiers du programme.
 Ne touche jamais aux fichiers personnels (portefeuilles, alertes, clé du téléphone). Rien n'est installé sans un clic."""
-import io, os, shutil, subprocess, sys, tempfile, threading, zipfile
+import io, os, shutil, subprocess, sys, tempfile, threading, time, urllib.error, zipfile
 from pathlib import Path, PurePosixPath
 from .garde import RELANCE
 from .reseau import telecharge
@@ -33,17 +33,32 @@ def fichiers(brut):
     return out
 
 def ecrit(f, contenu):
-    f.parent.mkdir(parents=True, exist_ok=True); tmp = f.with_name(f.name + ".maj"); tmp.write_bytes(contenu); os.replace(tmp, f)
+    f.parent.mkdir(parents=True, exist_ok=True); tmp = f.with_name(f.name + ".maj"); tmp.write_bytes(contenu)
+    for k in range(20):                       # sur Windows, l'antivirus peut tenir le fichier un instant
+        try: return os.replace(tmp, f)
+        except PermissionError:
+            if k == 19: raise
+            time.sleep(.25)
+
+def explique(e):
+    """La panne en français, avec ce qu'on peut faire."""
+    if isinstance(e, subprocess.TimeoutExpired): return "La vérification a pris trop de temps, sûrement à cause de l'antivirus. Rien n'a été changé. Réessaie."
+    if isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError)): return f"Téléchargement impossible ({getattr(e, 'code', None) or getattr(e, 'reason', None) or 'connexion coupée'}). Vérifie Internet, puis réessaie."
+    if isinstance(e, (ValueError, zipfile.BadZipFile)): return f"Mise à jour refusée : {e}."
+    if isinstance(e, OSError): return f"Windows a bloqué un fichier ({e.strerror or type(e).__name__}). Ferme les autres fenêtres ouvertes sur le dossier Meridian, puis réessaie."
+    return f"Panne inattendue : {type(e).__name__}."
 
 def installe(racine=RACINE, brut=None):
     """Renvoie le numéro installé. En cas d'échec, tout est remis comme avant."""
     with verrou:
         neuf = fichiers(brut or telecharge(URL_ZIP, 30_000_000, 60)); v = numero(neuf["VERSION"].decode())
         if v <= actuelle(racine): raise ValueError("déjà à jour")
-        with tempfile.TemporaryDirectory() as d:          # la nouvelle version doit d'abord démarrer à part
+        d = tempfile.mkdtemp()          # la nouvelle version doit d'abord démarrer à part
+        try:
             for n, c in neuf.items(): ecrit(Path(d) / n, c)
-            r = subprocess.run([sys.executable, "meridian.py", "--essai"], cwd=d, capture_output=True, timeout=60)
+            r = subprocess.run([sys.executable, "meridian.py", "--essai"], cwd=d, capture_output=True, timeout=180)
             if r.returncode: raise ValueError("la nouvelle version ne démarre pas, rien n'a été changé")
+        finally: shutil.rmtree(d, ignore_errors=True)
         change = {n: c for n, c in neuf.items() if not (racine / n).exists() or (racine / n).read_bytes() != c}
         change["VERSION"] = change.pop("VERSION")         # le numéro en dernier
         sauve = racine / "data" / "avant-maj"; shutil.rmtree(sauve, ignore_errors=True); faits = []

@@ -29,8 +29,8 @@ def surveille_blocage(bot, limite=600, sortie=os._exit, pause=30):
     threading.Thread(target=f, daemon=True).start()
 
 def permanent(commande, pause=10):
-    premier = True
     """Relance Meridian chaque fois qu'il s'arrête anormalement. Ctrl+C arrête tout."""
+    premier = True
     while True:
         p = subprocess.Popen(commande if premier or "--sans-navigateur" in commande else [*commande, "--sans-navigateur"]); premier = False
         try: code = p.wait()

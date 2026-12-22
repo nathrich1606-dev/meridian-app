@@ -6,6 +6,7 @@ from threading import Timer
 from urllib.parse import parse_qs, urlsplit
 from . import maj
 RACINE = Path(__file__).resolve().parent.parent
+TYPES = {".js": "text/javascript", ".css": "text/css", ".json": "application/json"}      # certains Windows annoncent autre chose
 STATIQUES = {"/": "web/index.html", "/themes.js": "web/themes.js", "/qrcode.js": "web/qrcode.js", "/globe.js": "web/globe.js", "/effets.js": "web/effets.js", "/effets.css": "web/effets.css", "/monde.json": "web/monde.json", "/rapport.json": "data/rapport.json", "/ecole.json": "data/ecole.json", "/robustesse.json": "data/robustesse.json", **{f"/replay-{k}.json": f"data/replay-{k}.json" for k in ("or", "tout", "cryptos")}}
 
 CLE = RACINE / "data" / "cle-telephone.txt"
@@ -63,7 +64,7 @@ def cree(bot, port, cle=None, adresse="0.0.0.0", relance=lambda: os._exit(maj.RE
             if c == "/api/ecole": return self.envoie(200, json.dumps(bot.ecole.etat()).encode())
             if c == "/api/historique": return self.envoie(200, json.dumps(bot.historique()).encode())
             if c in STATIQUES:
-                f = RACINE / STATIQUES[c]; return self.envoie(200, f.read_bytes(), mimetypes.guess_type(f)[0])
+                f = RACINE / STATIQUES[c]; return self.envoie(200, f.read_bytes(), TYPES.get(f.suffix) or mimetypes.guess_type(f)[0])
             self.envoie(404, b"{}")
         def do_POST(self):
             if not self.autorise() or self.headers.get("X-Meridian") != "1": return self.envoie(403, b"{}")
@@ -78,7 +79,7 @@ def cree(bot, port, cle=None, adresse="0.0.0.0", relance=lambda: os._exit(maj.RE
             if self.path == "/api/maj":           # seulement depuis l'ordinateur
                 if not self.ici(): return self.envoie(403, b"{}")
                 try: v = maj.installe()
-                except Exception as e: return self.envoie(200, json.dumps(dict(erreur=str(e) if isinstance(e, ValueError) else "Téléchargement impossible. Réessaie plus tard.")).encode())
+                except Exception as e: return self.envoie(200, json.dumps(dict(erreur=maj.explique(e))).encode())
                 self.envoie(200, json.dumps(dict(installee=v)).encode())
                 with bot.verrou: bot.sauve()
                 Timer(1, relance).start(); return

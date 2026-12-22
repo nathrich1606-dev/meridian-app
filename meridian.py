@@ -19,6 +19,13 @@ def deja_lance():
 def main():
     navigateur = "--sans-navigateur" not in sys.argv
     if "--essai" in sys.argv: Bot(Path(tempfile.mkdtemp()) / "p.json").etat(); return     # vérifie qu'une nouvelle version démarre
+    if "--maj" in sys.argv:           # mise à jour sans la page
+        print(f"\n  Tu as la version {maj.actuelle()}. Je cherche...", flush=True)
+        try:
+            if maj.derniere() <= maj.actuelle(): print("  C'est deja la derniere version.\n"); return
+            print("  Telechargement et verification, une minute...", flush=True); v = maj.installe()
+        except Exception as e: sys.exit("  " + maj.explique(e) + f"\n  Detail : {type(e).__name__} {e}")
+        print(f"  Version {v} installee.\n"); return
     if "--garde" not in sys.argv: sys.exit(garde.permanent([sys.executable, str(Path(__file__).resolve()), "--garde", *([] if navigateur else ["--sans-navigateur"])]))
     v = garde.verrou(Path(__file__).resolve().parent / "data" / "verrou")
     if v is None:

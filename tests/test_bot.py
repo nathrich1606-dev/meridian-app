@@ -1,4 +1,5 @@
-import sys
+from unittest import mock
+import os, sys
 import datetime as dt
 import json, tempfile, threading, unittest, urllib.request, urllib.error
 from pathlib import Path
@@ -353,6 +354,13 @@ class Direct(unittest.TestCase):
         for mauvais in (arch({"../x": "1"}), arch({"data/portefeuille.json": "pirate"}), arch(sans=("bot/direct.py",)), arch(code="raise SystemExit(3)"), arch({"VERSION": "1"}), b"rien"):
             with self.assertRaises(Exception): maj.installe(r, mauvais)
             self.assertEqual((r / "meridian.py").read_text(), "vieux"); self.assertEqual(maj.actuelle(r), 1)
+        vrai, essais = os.replace, []
+        def tetu(x, y):
+            essais.append(1)
+            if len(essais) < 4: raise PermissionError(13, "Accès refusé")
+            return vrai(x, y)
+        with mock.patch("bot.maj.os.replace", tetu), mock.patch("bot.maj.time.sleep"): maj.ecrit(r / "essai", b"ok")
+        self.assertEqual((r / "essai").read_bytes(), b"ok"); self.assertIn("Windows a bloqué", maj.explique(PermissionError(13, "Accès refusé"))); self.assertIn("404", maj.explique(maj.urllib.error.HTTPError("u", 404, "x", {}, None)))
         self.assertEqual(maj.installe(r, arch()), 2); self.assertEqual((r / "meridian.py").read_text(), "pass"); self.assertEqual((r / "data/portefeuille.json").read_text(), "a moi"); self.assertEqual((r / "data/avant-maj/meridian.py").read_text(), "vieux")
 
     def test_carnet(self):
