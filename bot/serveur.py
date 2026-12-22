@@ -8,7 +8,7 @@ from . import graphique, maj
 from .strategie import SYMS
 RACINE = Path(__file__).resolve().parent.parent
 TYPES = {".js": "text/javascript", ".css": "text/css", ".json": "application/json"}      # certains Windows annoncent autre chose
-STATIQUES = {"/": "web/index.html", "/themes.js": "web/themes.js", "/qrcode.js": "web/qrcode.js", "/globe.js": "web/globe.js", "/effets.js": "web/effets.js", "/graphique.js": "web/graphique.js", "/graphique.json": "data/graphique.json", "/economie.json": "data/economie.json", "/effets.css": "web/effets.css", "/monde.json": "web/monde.json", "/rapport.json": "data/rapport.json", "/ecole.json": "data/ecole.json", "/reel.json": "data/reel.json", "/robustesse.json": "data/robustesse.json", **{f"/replay-{k}.json": f"data/replay-{k}.json" for k in ("or", "tout", "cryptos")}}
+STATIQUES = {"/": "web/index.html", "/themes.js": "web/themes.js", "/qrcode.js": "web/qrcode.js", "/globe.js": "web/globe.js", "/espace.js": "web/espace.js", "/effets.js": "web/effets.js", "/graphique.js": "web/graphique.js", "/graphique.json": "data/graphique.json", "/economie.json": "data/economie.json", "/effets.css": "web/effets.css", "/monde.json": "web/monde.json", "/rapport.json": "data/rapport.json", "/ecole.json": "data/ecole.json", "/reel.json": "data/reel.json", "/robustesse.json": "data/robustesse.json", **{f"/replay-{k}.json": f"data/replay-{k}.json" for k in ("or", "tout", "cryptos")}}
 
 CLE = RACINE / "data" / "cle-telephone.txt"
 
