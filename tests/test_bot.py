@@ -414,6 +414,12 @@ class Direct(unittest.TestCase):
     def test_versements_quotidiens(self):
         d = {s: {b[0]: b for b in H.charge(s)[-1500:]} for s in SYMS}; pf, c, h, *_ = H.simule(donnees=d, depot=10); j = len({t // 86400 for t, _ in c})
         self.assertAlmostEqual(c[0][1], 10, delta=.1); self.assertAlmostEqual(c[-1][1], 10 * j, delta=10 * j * .3); self.assertTrue(all(o["prix"] * abs(o["qte"]) >= 9.9 for o in pf.ordres if o["sens"] in ("achat", "baisse")))
+    def test_numero_de_version_a_jour(self):
+        import base64
+        from bot import maj
+        with mock.patch("bot.maj.telecharge", lambda *a: b"8\n"):
+            with mock.patch("bot.maj.telecharge_json", lambda u: {"content": base64.b64encode(b"9\n").decode()}): self.assertEqual(maj.derniere(), 9)      # l'adresse rapide passe avant celle qui a du retard
+            with mock.patch("bot.maj.telecharge_json", mock.Mock(side_effect=OSError)): self.assertEqual(maj.derniere(), 8)
     def test_memoire(self):
         from bot import memoire
         def lot(r, n): return [dict(sym="BTCUSDT", qte=1, ctx=dict(agite=.5), r=r)] * n

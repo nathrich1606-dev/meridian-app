@@ -1,12 +1,13 @@
 """Mise à jour en un clic : télécharge la dernière version publique, l'essaie à part, puis remplace les fichiers du programme.
 Ne touche jamais aux fichiers personnels (portefeuilles, alertes, clé du téléphone). Rien n'est installé sans un clic."""
-import io, os, shutil, subprocess, sys, tempfile, threading, time, urllib.error, zipfile
+import base64, io, os, shutil, subprocess, sys, tempfile, threading, time, urllib.error, zipfile
 from pathlib import Path, PurePosixPath
 from .garde import RELANCE
-from .reseau import telecharge
+from .reseau import telecharge, telecharge_json
 RACINE = Path(__file__).resolve().parent.parent
 DEPOT = "nathrich1606-dev/meridian-app"
 URL_VERSION = f"https://raw.githubusercontent.com/{DEPOT}/main/VERSION"
+URL_API = f"https://api.github.com/repos/{DEPOT}/contents/VERSION?ref=main"      # à jour tout de suite, l'autre adresse a jusqu'à 5 minutes de retard
 URL_ZIP = f"https://codeload.github.com/{DEPOT}/zip/refs/heads/main"
 PERSONNEL = ("portefeuille", "ecole-", "alertes-telephone", "cle-telephone", "verrou", "abime-", "avant-maj", "carnet-")
 verrou = threading.Lock()
@@ -15,7 +16,9 @@ def numero(texte): return int(texte.strip())
 def actuelle(racine=RACINE):
     try: return numero((racine / "VERSION").read_text())
     except (OSError, ValueError): return 0
-def derniere(): return numero(telecharge(URL_VERSION, 100).decode())
+def derniere():
+    try: return numero(base64.b64decode(telecharge_json(URL_API)["content"]).decode())
+    except Exception: return numero(telecharge(URL_VERSION, 100).decode())
 
 def fichiers(brut):
     """{chemin: contenu} de l'archive, sans son dossier de tête. Refuse tout chemin douteux ou personnel."""
