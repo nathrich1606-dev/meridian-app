@@ -16,7 +16,7 @@ const POLICES={
  playfair:{n:'Playfair',f:'Playfair Display',u:'Playfair+Display:wght@400..800',k:1},
  orbitron:{n:'Orbitron',f:'Orbitron',u:'Orbitron:wght@400..800',k:.78},
  mono:{n:'JetBrains Mono',f:'JetBrains Mono',u:'JetBrains+Mono:wght@300..800',k:.82}};
-const DEFAUT={theme:'bordeaux',perso:{bg:'#101820',acc:'#ffcf6e',lu:'#2c5a78'},police:'archivo',taille:'1',coins:'doux',globe:true,effets:true,son:false};
+const DEFAUT={theme:'bordeaux',perso:{bg:'#101820',acc:'#ffcf6e',lu:'#2c5a78'},police:'archivo',taille:'1',coins:'doux',globe:true,espace:'auto',effets:true,son:false};
 const STYLE=(()=>{let s={};try{s=JSON.parse(localStorage.getItem('meridian-style'))||{}}catch{}
  const r={...DEFAUT,...s,perso:{...DEFAUT.perso,...s.perso}};for(const k in r.perso)if(!/^#[0-9a-f]{6}$/i.test(r.perso[k]))r.perso[k]=DEFAUT.perso[k];
  if(!THEMES[r.theme]&&r.theme!='perso')r.theme='bordeaux';if(!POLICES[r.police])r.police='archivo';return r})();
