@@ -110,7 +110,7 @@ class Direct(unittest.TestCase):
         threading.Thread(target=srv.serve_forever, daemon=True).start(); self.addCleanup(srv.server_close); self.addCleanup(srv.shutdown)
         def va(chemin, methode="GET", **h):
             c = http.client.HTTPConnection("127.0.0.1", port); c.request(methode, chemin, headers={"Host": f"192.168.1.5:{port}", **h}); r = c.getresponse(); r.read(); c.close(); return r
-        with mock.patch("bot.serveur.ip_locale", lambda: "192.168.1.5"):
+        with mock.patch("bot.serveur.ip_locale", lambda vers=None: "192.168.1.5"):
             self.assertEqual(va("/").status, 403); self.assertEqual(va("/?cle=faux").status, 403); self.assertEqual(va("/api/etat").status, 403)
             r = va("/?cle=" + "c" * 20); self.assertEqual((r.status, r.headers["Location"]), (303, "/"))
             k = {"Cookie": r.headers["Set-Cookie"].split(";")[0]}
@@ -383,5 +383,23 @@ class Direct(unittest.TestCase):
         def lot(r, n): return [dict(sym="BTCUSDT", qte=1, ctx=dict(agite=.5), r=r)] * n
         k = ("BTCUSDT", True, False); self.assertEqual([memoire.avis(lot(-1, 9), k), memoire.avis(lot(-1, 10), k), memoire.avis(lot(1, 40), k), memoire.avis(lot(-1, 40), ("BTCUSDT", False, False)), memoire.avis([dict(sym="BTCUSDT", qte=1)] * 20, k)], [1, .5, 1, 1, 1])
         self.assertGreater(len(memoire.anciens()), 200)
+
+    def test_partout_et_notes(self):
+        from bot import serveur
+        from bot.carnet import Carnet
+        self.marche_baisse(); self.cycle(self.bot); c = Carnet(self.bot, Path(self.d.name) / "carnet"); c.tout(); self.bot.carnet = c; (Path(self.d.name) / "secret.md").write_text("x")
+        self.assertIn("Accueil", c.liste()); self.assertIsNone(c.lit("../secret")); self.assertIn("Carnet de Meridian", c.lit("Accueil"))
+        for ip, bon in (("100.101.102.103", True), ("192.168.1.4", False), ("100.200.1.1", False), (None, False)):
+            with mock.patch("bot.serveur.ip_locale", lambda vers=None, ip=ip: ip): self.assertEqual(serveur.ip_partout() == ip and ip is not None, bon)
+        srv = cree(self.bot, 0, "c" * 20, "127.0.0.1"); threading.Thread(target=srv.serve_forever, daemon=True).start(); u = f"http://127.0.0.1:{srv.server_port}"
+        def va(chemin, **e):
+            try: return urllib.request.urlopen(urllib.request.Request(u + chemin, headers=e)).status
+            except urllib.error.HTTPError as x: return x.code
+        with mock.patch("bot.serveur.ip_partout", lambda: "100.101.102.103"), mock.patch("bot.serveur.ip_locale", lambda vers=None: "192.168.1.4"):
+            self.assertEqual(va("/api/notes"), 200); self.assertEqual(va("/api/notes?n=..%2Fsecret"), 404); vrai = srv.RequestHandlerClass.ici; srv.RequestHandlerClass.ici = lambda s: False
+            loin = f"100.101.102.103:{srv.server_port}"
+            self.assertEqual(va("/api/notes", Host=loin), 403); self.assertEqual(va("/api/notes", Host=loin, Cookie="meridian=" + "c" * 20), 200); self.assertEqual(va("/api/notes", Host="pirate.com", Cookie="meridian=" + "c" * 20), 403)
+            srv.RequestHandlerClass.ici = vrai
+        srv.shutdown(); srv.server_close()
 
 if __name__ == "__main__": unittest.main()

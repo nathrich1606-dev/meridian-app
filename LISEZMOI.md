@@ -7,13 +7,18 @@ Bot de trading sur l'or, Bitcoin et Ethereum, en **argent fictif**, avec les vra
 2. Décompresse le dossier, puis double-clique sur `Lancer Meridian (Windows).bat` ou `Lancer Meridian (Mac).command`.
 3. La page s'ouvre toute seule. Laisse la fenêtre noire ouverte : si tu la fermes ou si l'ordinateur dort, le bot s'arrête et ne surveille plus les stops. Au redémarrage, il reprend son portefeuille.
 
+## Loin de chez toi
+Installe [Tailscale](https://tailscale.com/download) sur l'ordinateur qui fait tourner Meridian et sur ton téléphone ou ton autre PC, avec le même compte. Clique ensuite sur « Autres appareils », puis « Partout », et scanne le code. Le bot et son carnet s'ouvrent alors de partout, tant que l'ordinateur est allumé. Rien n'est ouvert sur Internet.
+
+Pour changer d'ordinateur : ferme Meridian, copie le dossier `Meridian` en entier sur l'autre PC, lance-le là-bas, puis lance « Annuler le demarrage automatique » sur l'ancien. Un seul ordinateur à la fois, sinon tu auras deux portefeuilles différents.
+
 ## Sur ton téléphone
-Mets le téléphone sur le même Wi-Fi, clique sur « Sur mon téléphone » dans l'application et scanne le QR code. Si Windows demande d'autoriser Python sur le réseau, accepte pour les réseaux privés seulement. Le QR code donne accès aux boutons du bot : ne le partage pas.
+Mets le téléphone sur le même Wi-Fi, clique sur « Autres appareils », puis « À la maison », dans l'application et scanne le QR code. Si Windows demande d'autoriser Python sur le réseau, accepte pour les réseaux privés seulement. Le QR code donne accès aux boutons du bot : ne le partage pas.
 
 Rien d'autre à installer, aucun compte, aucune clé.
 
 ## Le carnet, avec Obsidian
-Le bot écrit ses notes dans le dossier `Carnet Obsidian` : une note par trade avec la situation de départ, le résultat et la cause probable, une page par mois avec les profits et les pertes, et une page « Leçons ». Dans Obsidian, choisis « Ouvrir un dossier comme coffre » et prends ce dossier. Tu peux écrire sous « Tes notes » dans chaque page : le bot n'y touche jamais. Le bouton « Carnet » de la page donne le chemin exact.
+Le bot écrit ses notes dans le dossier `Carnet Obsidian` : une note par trade avec la situation de départ, le résultat et la cause probable, une page par mois avec les profits et les pertes, et une page « Leçons ». Dans Obsidian, choisis « Ouvrir un dossier comme coffre » et prends ce dossier. Tu peux écrire sous « Tes notes » dans chaque page : le bot n'y touche jamais. Tu peux aussi les lire dans la page « Carnet » de Meridian. Le bouton « Obsidian » donne le chemin exact.
 
 ## L'interface
 Fais tourner la Terre à la souris ou au doigt, et touche une ville ou un point chaud pour sa fiche. La zone claire est celle où il fait jour en ce moment. Les trois lunes sont l'or, Bitcoin et Ethereum : touche-les pour voir leur analyse. En plein écran, la visite se fait toute seule. Les effets et les sons se règlent dans « Réglages ».

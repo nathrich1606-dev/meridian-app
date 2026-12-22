@@ -1,4 +1,4 @@
-import hmac, json, mimetypes, os, secrets, socket
+import hmac, ipaddress, json, mimetypes, os, secrets, socket
 from http.cookies import SimpleCookie, CookieError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -16,11 +16,16 @@ def lit_cle(f=CLE):
     if not f.exists() or len(f.read_text().strip()) < 16: f.write_text(secrets.token_urlsafe(16))
     return f.read_text().strip()
 
-def ip_locale():
+def ip_locale(vers="192.0.2.1"):
     """Adresse de cet ordinateur sur le Wi-Fi (aucune donnée n'est envoyée)."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        try: s.connect(("192.0.2.1", 9)); return s.getsockname()[0]
+        try: s.connect((vers, 9)); return s.getsockname()[0]
         except OSError: return None
+
+def ip_partout():
+    """Adresse de cet ordinateur sur le réseau privé Tailscale, s'il est installé et connecté."""
+    ip = ip_locale("100.100.100.100")
+    return ip if ip and ipaddress.ip_address(ip) in ipaddress.ip_network("100.64.0.0/10") else None
 
 class Serveur(ThreadingHTTPServer):
     daemon_threads = True
@@ -35,9 +40,9 @@ def cree(bot, port, cle=None, adresse="0.0.0.0", relance=lambda: os._exit(maj.RE
             self.send_header("Content-Length", str(len(corps))); self.send_header("Cache-Control", "no-store"); self.send_header("Referrer-Policy", "no-referrer"); self.end_headers(); self.wfile.write(corps)
         def ici(self): return self.client_address[0] == "127.0.0.1"
         def autorise(self, cle_url=None):
-            """L'ordinateur lui-même, ou un appareil du Wi-Fi qui a la clé. Bloque aussi les sites web malveillants."""
+            """L'ordinateur lui-même, ou un appareil du Wi-Fi ou du réseau privé qui a la clé. Bloque aussi les sites web malveillants."""
             port = self.server.server_port
-            hotes = {f"127.0.0.1:{port}", f"localhost:{port}"} if self.ici() else {f"{ip_locale()}:{port}"}
+            hotes = {f"127.0.0.1:{port}", f"localhost:{port}"} if self.ici() else {f"{ip}:{port}" for ip in (ip_locale(), ip_partout()) if ip}
             o = self.headers.get("Origin")
             if self.headers.get("Host") not in hotes or (o is not None and o.removeprefix("http://") not in hotes): return False
             if self.ici(): return True
@@ -53,8 +58,14 @@ def cree(bot, port, cle=None, adresse="0.0.0.0", relance=lambda: os._exit(maj.RE
                 self.send_header("Set-Cookie", f"meridian={cle}; Max-Age=31536000; Path=/; HttpOnly; SameSite=Lax"); return self.end_headers()
             if c == "/api/telephone":
                 if not self.ici(): return self.envoie(403, b"{}")
-                ip = ip_locale()
-                return self.envoie(200, json.dumps(dict(url=f"http://{ip}:{self.server.server_port}/?cle={cle}" if ip and not ip.startswith("127.") else None)).encode())
+                lien = lambda ip: f"http://{ip}:{self.server.server_port}/?cle={cle}" if ip and not ip.startswith("127.") else None
+                loin = ip_partout(); ip = ip_locale()
+                return self.envoie(200, json.dumps(dict(url=lien(ip if ip != loin else None), partout=lien(loin))).encode())
+            if c == "/api/notes":            # le carnet, lisible aussi sur le téléphone
+                k = getattr(bot, "carnet", None); n = parse_qs(u.query).get("n", [None])[0]
+                if not k: return self.envoie(404, b"{}")
+                if n is None: return self.envoie(200, json.dumps(k.liste()).encode())
+                texte = k.lit(n); return self.envoie(200, json.dumps(dict(nom=n, texte=texte)).encode()) if texte is not None else self.envoie(404, b"{}")
             if c == "/api/alertes": return self.envoie(200, json.dumps(bot.alertes.etat()).encode()) if self.ici() and bot.alertes else self.envoie(403, b"{}")
             if c == "/api/carnet":           # le chemin du dossier ne sort pas de l'ordinateur
                 k = getattr(bot, "carnet", None)

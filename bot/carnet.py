@@ -100,6 +100,15 @@ class Carnet:
             c = f.with_name(f.stem + " (ta version).md")
             if not c.exists(): c.write_text(avant, encoding="utf-8")
         f.parent.mkdir(parents=True, exist_ok=True); tmp = f.with_name("." + f.stem + ".tmp"); tmp.write_text(neuf, encoding="utf-8"); os.replace(tmp, f)
+    def fichiers(self):
+        """{nom: fichier} des notes du carnet seulement : jamais un chemin venu de l'extérieur."""
+        fini = self.d.resolve()
+        return {f.relative_to(self.d).with_suffix("").as_posix(): f for f in self.d.rglob("*.md") if not any(x.startswith(".") for x in f.relative_to(self.d).parts) and fini in f.resolve().parents}
+    def liste(self): return sorted(self.fichiers(), reverse=True)[:2000]
+    def lit(self, nom):
+        f = self.fichiers().get(nom)
+        try: return f.read_text(encoding="utf-8")[:200_000] if f else None
+        except (OSError, ValueError): return None
     def tout(self):
         with self.bot.verrou, self.bot.ecole.verrou:
             pf = self.bot.pf; g = groupes(pf); [g.setdefault((s, p["t"]), []) for s, p in pf.pos.items()]; pages = {}
