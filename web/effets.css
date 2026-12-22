@@ -54,3 +54,8 @@ html[data-vt=page]::view-transition-group(root){animation-duration:.32s}
 #n-t{display:grid;gap:12px;max-width:72ch}#n-t h2{font-size:calc(var(--k)*30px)}#n-t h3{margin-top:14px}#n-t ul{display:grid;gap:8px;list-style:disc;padding-left:20px}#n-t .ch{display:inline;min-height:0;white-space:normal;text-align:left;line-height:inherit;font-size:inherit}
 @media(max-width:760px){.carnet{grid-template-columns:minmax(0,1fr)}#n-l{background:none;border:0;padding:0;z-index:auto;display:flex;overflow-x:auto;align-items:center}#n-l h3{margin:0 0 0 8px;flex:none}#n-l button{flex:none;white-space:nowrap}header nav a{font-size:14px}}
 #n-t th,#n-t td{text-align:left;vertical-align:top}#n-t td:nth-child(n+4){min-width:14em}
+/* simulateur et feu vert */
+.choix{display:flex;flex-wrap:wrap;gap:24px 48px;margin-top:24px}.choix h3{margin-bottom:10px}#c-si{width:100%;height:260px;display:block}
+.feu{--c:#e0a030;display:flex;gap:22px;align-items:center;margin:34px 0;padding:22px 24px;border:1px solid var(--c);border-radius:var(--r)}.feu[data-f=vert]{--c:var(--up)}.feu[data-f=rouge]{--c:var(--down)}.feu i{flex:none;width:44px;height:44px;border-radius:50%;background:var(--c)}.feu p{margin-top:4px}
+.fx .feu i{animation:feu 2.6s ease-in-out infinite}@keyframes feu{50%{box-shadow:0 0 0 12px color-mix(in srgb,var(--c) 18%,transparent),0 0 40px var(--c)}}
+@media(max-width:760px){#cond li{display:grid;grid-template-columns:84px minmax(0,1fr);gap:2px 12px}#cond li b{grid-column:2;text-align:left;white-space:normal}}

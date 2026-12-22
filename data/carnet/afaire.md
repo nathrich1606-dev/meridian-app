@@ -14,6 +14,6 @@ Claude met cette page à jour à chaque version. Tu peux ajouter tes idées en b
 - Arrêter la copie de secours sur GitHub après une à deux semaines sans problème sur le PC.
 
 ## Avant de mettre ton propre argent
-- Environ 6 mois en direct, avec au moins 10 trades terminés.
-- Une pire chute qui reste sous 10 %.
+- Attendre le feu vert de la page « Le bot » : 6 mois en direct, 10 trades terminés, moins de 10 % de chute, et un résultat aussi bon que prévu.
+- Choisir une plateforme autorisée, avec un compte à ton nom. Elles demandent en général d'être majeur.
 - Commencer petit, et n'augmenter que si les résultats suivent.

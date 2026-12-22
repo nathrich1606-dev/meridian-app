@@ -1,7 +1,7 @@
 """Le bot en direct, avec de l'argent FICTIF. Ce fichier ne contient aucun moyen de passer un ordre réel."""
 import json, math, os, threading, time
 from pathlib import Path
-from . import actualite, marche, memoire
+from . import actualite, feuvert, marche, memoire
 from .ecole import Ecole
 from .strategie import BARRE, FRAIS, GLISSE, MARCHES, MARGES, OR, NORMAL, PRINCIPAL, SYMS, Indicateurs, Portefeuille
 
@@ -206,7 +206,7 @@ class Bot:
         with self.verrou:
             pf, pas = self.pf, max(1, len(self.courbe) // 1200)
             allege = self.courbe[:-1:pas] + self.courbe[-1:]   # moins de données envoyées au téléphone
-            return dict(sante=self.sante(), actif_s=self.actif_s, pire=self.pire, alerte=self.alerte, gagnants=sum(x["gain"] > 0 for x in pf.trades), gains=sum(x["gain"] for x in pf.trades),
+            return dict(sante=self.sante(), feu=feuvert.feu(self), actif_s=self.actif_s, pire=self.pire, alerte=self.alerte, gagnants=sum(x["gain"] > 0 for x in pf.trades), gains=sum(x["gain"] for x in pf.trades),
                 nt=sum(not x["partiel"] for x in pf.trades), mode="direct", t=int(self.h()), maj=self.maj, erreur=self.erreur, etat=pf.etat, v=pf.valeur(), depart=pf.depart, sommet=pf.sommet,
                 cash=pf.cash, debut=self.debut, courbe=allege, risque=self.actu["risque"], actu={**self.actu, "articles": self.actu["articles"][:80]},
                 m={s: dict(v, p=pf.prix.get(s), pos=pf.pos.get(s)) for s, v in self.vues.items() if s in self.visibles}, marches=self.marches, baisse=self.baisse, expo=pf.exposition() / pf.valeur(), risque_or=self.actu["risque_or"],

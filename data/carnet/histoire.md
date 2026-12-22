@@ -23,6 +23,12 @@ Ce que nous avons construit, et pourquoi. Claude complète cette page à chaque 
 - **Version 6 : accès de partout** avec Tailscale, et carnet lisible dans Meridian.
 - **Version 7 : le carnet devient mon outil de travail.** Un journal par jour, un bilan par semaine, une fiche par marché, et les paris semblables relus avant chaque décision.
 - **Version 8 : l'élève Mixte**, qui garde une part et confie le reste au bot.
+- **Version 9 : le simulateur de petites sommes et le feu vert**, pour savoir si et quand passer au réel.
+
+## Avec 10 $ par jour
+- Sur un an, tu verses 3 650 $. Dans le cas du milieu, le bot en fait environ 3 810 $. Une fois sur dix, il ne rapporte presque rien. Le pire départ perd 4 %.
+- Acheter sans rien faire donne environ 4 330 $ au milieu, mais perd dans 28 % des départs, et jusqu'à 51 %.
+- Au début, c'est surtout la somme versée qui compte, pas les réglages.
 
 ## Le bot ou garder ?
 Dans le test, 10 000 $ deviennent 25 178 $ avec le bot, et 43 227 $ en achetant sans rien faire. C'est sur 9 ans, de fin 2017 à fin 2026.

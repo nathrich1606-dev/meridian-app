@@ -1,7 +1,7 @@
 """Les pages de suivi du carnet : un journal par jour, un bilan par semaine, une fiche par marché, et une page à copier pour Claude."""
 import datetime as dt, json, os, re
 from pathlib import Path
-from . import memoire
+from . import feuvert, memoire
 from .annonces import FRANCE, duree, nb, nom, pct, signe, usd
 from .ecole import ELEVES
 from .strategie import BARRE
@@ -103,6 +103,7 @@ def page_claude(bot, version, titre, remarques):
     L = ["# Pour Claude", "", "[[Accueil]]", "", "Claude ne voit pas ton PC. Copie toute cette page dans la conversation : elle résume ce qu'il doit savoir. Elle ne contient ni clé ni mot de passe.", "", "## Situation", f"- Version {version}, essai commencé le {date(bot.debut):%d/%m/%Y}." if bot.debut else f"- Version {version}.",
          f"- Marchés : {', '.join(nom(s) for s in bot.syms)}. Paris à la baisse : {'oui' if bot.baisse else 'non'}. État : {pf.etat}.", f"- Capital au {date(t):%d/%m/%Y à %Hh} : {usd(c)} ({pct(c / pf.depart - 1)} depuis le début). Pire chute : {nb(bot.pire * 100, 1)} %.", f"- Coupures sur 7 jours : {duree(coupures(bot, t - 7 * 86400, t))}.", "", "## Paris ouverts"]
     L += [f"- {titre(s, p, p['t'])} : entrée {usd(p['entree'])}, stop {usd(p['stop'])}, mise {usd(abs(p['cout']))}." for s, p in pf.pos.items()] or ["Aucun."]
+    f = feuvert.feu(bot); L += ["", "## Feu vert pour le réel", f"**{f['titre']}.** {f['texte']}"] + [f"- {'Rempli' if ok else 'À mesurer' if ok is None else 'Pas encore'} : {a}" for a, ok, _ in f["points"]]
     L += ["", "## Trades terminés (40 derniers)"] + ([f"- {titre(x['sym'], x, x['t0'])} : {signe(x['gain'])}, {memoire.nb(x['r']) if x.get('r') is not None else '?'} fois le risque, {memoire.cause(x)[0].lower()}." for x in pf.trades[-40:]] or ["Aucun."])
     L += ["", "## Décisions des 7 derniers jours"]
     for s in dict.fromkeys(x["sym"] for x in sept): L += [f"- {nom(s)}, {date(a['t']):%d/%m %Hh} à {date(b['t']):%d/%m %Hh} : {b['action'].lower()}." for a, b in suites([dict(x, raison="") for x in sept if x["sym"] == s])]

@@ -50,6 +50,9 @@ Sur la page « Le bot » : or seul, or, Bitcoin et Ethereum (réglage de départ
 ## L'école
 Douze élèves tradent en même temps que le bot principal, chacun avec 10 000 $ fictifs et sa stratégie, jusqu'à 10 marchés à la fois. L'un utilise un levier, un autre ajoute Solana, un autre ne parie qu'à la hausse. Ils tournent tant que Meridian est lancé. Aucun n'est promu tout seul. `python3 outils/entrainement.py` refait tout l'entraînement sur le passé (il télécharge les données la première fois).
 
+## De petites sommes, et le feu vert
+Sur la page « Le bot », le simulateur rejoue un versement chaque jour, à partir de chaque mois depuis 2018, frais et montant minimum compris. `python3 outils/reel.py` refait le calcul. Le feu passe au vert quand 6 conditions sont remplies en direct, dont un résultat aussi bon que prévu par le test. Il conseille seulement : le programme ne peut passer aucun ordre réel.
+
 ## Idées testées et rejetées
 - Réduire la mise quand des paris semblables ont perdu : moins de gain dans presque tous les réglages, avant et après 2023. À l'école : Mémoire. `python3 outils/test_memoire.py` refait ce test.
 - Miser plus quand le marché est calme : plus de gain, mais la pire chute dépasse 10 %. À l'école : Calme.

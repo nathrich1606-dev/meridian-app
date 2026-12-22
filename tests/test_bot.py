@@ -403,6 +403,17 @@ class Direct(unittest.TestCase):
         self.bot.lire_actualite(); self.bot._cycle(); m = next(x for x in self.bot.ecole.etat()["eleves"] if x["id"] == "mixte"); self.assertEqual(len(m["garde"]), 3); self.assertAlmostEqual(m["v"], 10000, delta=40)
         self.assertAlmostEqual(self.nouveau().ecole.eleves["mixte"].valeur(), m["v"], delta=.01)
         c = [(k * BARRE, 100 + k) for k in range(50)]; self.assertAlmostEqual(mixte.melange(c, c, .2)[0][-1][1], 149 * (1 - .2 * mixte.COUT), places=6)
+    def test_feu_vert(self):
+        from bot import feuvert as F
+        b = self.bot; self.assertEqual(F.feu(b)["couleur"], "orange"); self.cycle(b); json.dumps(F.feu(b)); self.assertEqual(F.feu(b)["couleur"], "orange")
+        b.actif_s = 200 * 86400; b.debut = b.vu - 200 * 86400; b.absences = []; b.pire = .05; b.pf.pos = {}; b.pf.trades = [dict(partiel=False)] * 10
+        for v, pire, mots, c in ((10800, .05, "vert", 1), (10100, .11, "rouge", 1), (9500, .06, "rouge", 1), (9900, .05, "orange", 1)):
+            b.pf.cash, b.pire = v, pire; self.assertEqual(F.feu(b)["couleur"], mots, v)
+        b.pf.cash, b.pire = 10800, .05; b.absences = [[b.vu - 5 * 86400, b.vu]]; self.assertEqual(F.feu(b)["couleur"], "orange"); b.absences = []; b.marches = "or"; self.assertEqual(F.feu(b)["couleur"], "vert")
+        self.assertIsNone(F.attendu(3)); self.assertLess(F.attendu(45)[0], F.attendu(45)[1]); self.assertEqual(F.attendu(9999), tuple(F.FOURCHETTE[-1][1:]))
+    def test_versements_quotidiens(self):
+        d = {s: {b[0]: b for b in H.charge(s)[-1500:]} for s in SYMS}; pf, c, h, *_ = H.simule(donnees=d, depot=10); j = len({t // 86400 for t, _ in c})
+        self.assertAlmostEqual(c[0][1], 10, delta=.1); self.assertAlmostEqual(c[-1][1], 10 * j, delta=10 * j * .3); self.assertTrue(all(o["prix"] * abs(o["qte"]) >= 9.9 for o in pf.ordres if o["sens"] in ("achat", "baisse")))
     def test_memoire(self):
         from bot import memoire
         def lot(r, n): return [dict(sym="BTCUSDT", qte=1, ctx=dict(agite=.5), r=r)] * n
