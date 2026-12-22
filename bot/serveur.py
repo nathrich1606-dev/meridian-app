@@ -6,7 +6,7 @@ from threading import Timer
 from urllib.parse import parse_qs, urlsplit
 from . import maj
 RACINE = Path(__file__).resolve().parent.parent
-STATIQUES = {"/": "web/index.html", "/themes.js": "web/themes.js", "/qrcode.js": "web/qrcode.js", "/monde.json": "web/monde.json", "/rapport.json": "data/rapport.json", "/ecole.json": "data/ecole.json", "/robustesse.json": "data/robustesse.json", **{f"/replay-{k}.json": f"data/replay-{k}.json" for k in ("or", "tout", "cryptos")}}
+STATIQUES = {"/": "web/index.html", "/themes.js": "web/themes.js", "/qrcode.js": "web/qrcode.js", "/globe.js": "web/globe.js", "/effets.js": "web/effets.js", "/effets.css": "web/effets.css", "/monde.json": "web/monde.json", "/rapport.json": "data/rapport.json", "/ecole.json": "data/ecole.json", "/robustesse.json": "data/robustesse.json", **{f"/replay-{k}.json": f"data/replay-{k}.json" for k in ("or", "tout", "cryptos")}}
 
 CLE = RACINE / "data" / "cle-telephone.txt"
 

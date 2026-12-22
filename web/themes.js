@@ -16,7 +16,7 @@ const POLICES={
  playfair:{n:'Playfair',f:'Playfair Display',u:'Playfair+Display:wght@400..800',k:1},
  orbitron:{n:'Orbitron',f:'Orbitron',u:'Orbitron:wght@400..800',k:.78},
  mono:{n:'JetBrains Mono',f:'JetBrains Mono',u:'JetBrains+Mono:wght@300..800',k:.82}};
-const DEFAUT={theme:'bordeaux',perso:{bg:'#101820',acc:'#ffcf6e',lu:'#2c5a78'},police:'archivo',taille:'1',coins:'doux',globe:true};
+const DEFAUT={theme:'bordeaux',perso:{bg:'#101820',acc:'#ffcf6e',lu:'#2c5a78'},police:'archivo',taille:'1',coins:'doux',globe:true,effets:true,son:false};
 const STYLE=(()=>{let s={};try{s=JSON.parse(localStorage.getItem('meridian-style'))||{}}catch{}
  const r={...DEFAUT,...s,perso:{...DEFAUT.perso,...s.perso}};for(const k in r.perso)if(!/^#[0-9a-f]{6}$/i.test(r.perso[k]))r.perso[k]=DEFAUT.perso[k];
  if(!THEMES[r.theme]&&r.theme!='perso')r.theme='bordeaux';if(!POLICES[r.police])r.police='archivo';return r})();
@@ -34,6 +34,6 @@ function applique(){const t=STYLE.theme=='perso'?STYLE.perso:THEMES[STYLE.theme]
  const R=document.documentElement;for(const k in COUL)R.style.setProperty('--'+k,COUL[k]);R.style.colorScheme=clair?'light':'dark';
  const p=POLICES[STYLE.police];police(STYLE.police);R.style.setProperty('--police',`"${p.f}"`);R.style.setProperty('--k',p.k);
  R.style.setProperty('--r',{droit:'0px',doux:'14px',rond:'26px'}[STYLE.coins]||'14px');R.style.setProperty('--rb',{droit:'0px',doux:'99px',rond:'99px'}[STYLE.coins]||'99px');R.style.setProperty('--z',STYLE.taille);
- R.classList.toggle('sans-globe',!STYLE.globe);document.querySelector('meta[name=theme-color]')?.setAttribute('content',t.bg)}
+ R.classList.toggle('sans-globe',!STYLE.globe);R.classList.toggle('fx',STYLE.effets&&!matchMedia('(prefers-reduced-motion:reduce)').matches);document.querySelector('meta[name=theme-color]')?.setAttribute('content',t.bg)}
 function garde(){try{localStorage.setItem('meridian-style',JSON.stringify(STYLE))}catch{}}
 applique();

@@ -15,6 +15,9 @@ Rien d'autre à installer, aucun compte, aucune clé.
 ## Le carnet, avec Obsidian
 Le bot écrit ses notes dans le dossier `Carnet Obsidian` : une note par trade avec la situation de départ, le résultat et la cause probable, une page par mois avec les profits et les pertes, et une page « Leçons ». Dans Obsidian, choisis « Ouvrir un dossier comme coffre » et prends ce dossier. Tu peux écrire sous « Tes notes » dans chaque page : le bot n'y touche jamais. Le bouton « Carnet » de la page donne le chemin exact.
 
+## L'interface
+Fais tourner la Terre à la souris ou au doigt, et touche une ville ou un point chaud pour sa fiche. La zone claire est celle où il fait jour en ce moment. Les trois lunes sont l'or, Bitcoin et Ethereum : touche-les pour voir leur analyse. En plein écran, la visite se fait toute seule. Les effets et les sons se règlent dans « Réglages ».
+
 ## Mettre à jour
 Quand une nouvelle version existe, un bouton « Mettre à jour » apparaît sur la page, sur l'ordinateur seulement. Meridian télécharge la version publique, vérifie qu'elle démarre, remplace ses fichiers et repart. Tes fichiers personnels ne sont pas touchés, et l'ancienne version est gardée dans `data/avant-maj`.
 

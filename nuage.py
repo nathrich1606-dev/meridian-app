@@ -38,7 +38,7 @@ def passage(etat, action="rien", attente=16, **options):
 
 def site(bot, dest):
     (dest / "api").mkdir(parents=True, exist_ok=True)
-    for f in ("index.html", "themes.js", "monde.json"): shutil.copy(RACINE / "web" / f, dest)
+    for f in ("index.html", "themes.js", "globe.js", "effets.js", "effets.css", "monde.json"): shutil.copy(RACINE / "web" / f, dest)
     for f in ("rapport", "robustesse", "ecole", "replay-or", "replay-tout", "replay-cryptos"): shutil.copy(RACINE / "data" / f"{f}.json", dest)
     for nom, d in (("etat", {**bot.etat(), "nuage": True}), ("historique", bot.historique()), ("ecole", bot.ecole.etat())): (dest / "api" / nom).write_text(json.dumps(d))
 

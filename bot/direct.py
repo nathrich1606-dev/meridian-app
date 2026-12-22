@@ -204,4 +204,4 @@ class Bot:
                 nt=sum(not x["partiel"] for x in pf.trades), mode="direct", t=int(self.h()), maj=self.maj, erreur=self.erreur, etat=pf.etat, v=pf.valeur(), depart=pf.depart, sommet=pf.sommet,
                 cash=pf.cash, debut=self.debut, courbe=allege, risque=self.actu["risque"], actu={**self.actu, "articles": self.actu["articles"][:80]},
                 m={s: dict(v, p=pf.prix.get(s), pos=pf.pos.get(s)) for s, v in self.vues.items() if s in self.visibles}, marches=self.marches, baisse=self.baisse, expo=pf.exposition() / pf.valeur(), risque_or=self.actu["risque_or"],
-                ordres=pf.ordres[-60:], ntrades=len(pf.trades), nordres=len(pf.ordres))
+                ordres=pf.ordres[-60:], dernier=pf.trades[-1]["gain"] if pf.trades else None, ntrades=len(pf.trades), nordres=len(pf.ordres))
