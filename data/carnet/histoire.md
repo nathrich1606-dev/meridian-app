@@ -27,6 +27,7 @@ Ce que nous avons construit, et pourquoi. Claude complète cette page à chaque 
 - **Version 11 : la page Graphique**, avec des outils pour dessiner, et une connexion plus solide quand tu quittes la page puis reviens.
 - **Version 12 : l'économie en chiffres.** Dollar, taux, inflation attendue et humeur des cryptos, notés avec chaque pari.
 - **Version 13 : une galaxie et un trou noir** quand on descend dans la page « Le bot ». Pour le plaisir des yeux, sans effet sur les paris.
+- **Version 14 : une galaxie et un trou noir plus réalistes**, toujours en mouvement, même sur un appareil lent.
 
 ## Avec 10 $ par jour
 - Sur un an, tu verses 3 650 $. Dans le cas du milieu, le bot en fait environ 3 810 $. Une fois sur dix, il ne rapporte presque rien. Le pire départ perd 4 %.
