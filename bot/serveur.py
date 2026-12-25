@@ -5,7 +5,7 @@ from pathlib import Path
 from threading import Timer
 from urllib.parse import parse_qs, urlsplit
 from . import graphique, maj
-from .strategie import SYMS
+from .strategie import MARCHES
 RACINE = Path(__file__).resolve().parent.parent
 TYPES = {".js": "text/javascript", ".css": "text/css", ".json": "application/json"}      # certains Windows annoncent autre chose
 STATIQUES = {"/": "web/index.html", "/themes.js": "web/themes.js", "/qrcode.js": "web/qrcode.js", "/globe.js": "web/globe.js", "/espace.js": "web/espace.js", "/effets.js": "web/effets.js", "/graphique.js": "web/graphique.js", "/graphique.json": "data/graphique.json", "/economie.json": "data/economie.json", "/effets.css": "web/effets.css", "/monde.json": "web/monde.json", "/rapport.json": "data/rapport.json", "/ecole.json": "data/ecole.json", "/reel.json": "data/reel.json", "/robustesse.json": "data/robustesse.json", **{f"/replay-{k}.json": f"data/replay-{k}.json" for k in ("or", "tout", "cryptos")}}
@@ -82,7 +82,7 @@ def cree(bot, port, cle=None, adresse="0.0.0.0", relance=lambda: os._exit(maj.RE
             if c == "/api/etat": return self.envoie(200, json.dumps({**bot.etat(), "ici": self.ici()}).encode())
             if c == "/api/graphique":
                 q = parse_qs(u.query); s, p = q.get("s", [""])[0], q.get("p", ["4h"])[0]
-                if s not in SYMS or p not in graphique.PERIODES: return self.envoie(400, b"{}")
+                if s not in MARCHES["tout"] or p not in graphique.PERIODES: return self.envoie(400, b"{}")
                 try: d = dessin(s, p)
                 except Exception: return self.envoie(503, b"{}")
                 return self.envoie(200, d)

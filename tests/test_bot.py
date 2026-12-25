@@ -72,6 +72,31 @@ class Actualite(unittest.TestCase):
         x = b'<rss><channel><item><title>A &amp; B</title><link>javascript:x</link><pubDate>Tue, 22 Dec 2026 10:00:00 GMT</pubDate></item><item><title>vieux</title><pubDate>Tue, 01 Dec 2020 10:00:00 GMT</pubDate></item></channel></rss>'
         r = A.lit_flux("s", x, 1797937200); self.assertEqual([(a["titre"], a["lien"]) for a in r], [("A & B", "")])
 
+class Eclaireurs(unittest.TestCase):
+    def ind(self, prix):
+        i = Indicateurs()
+        for c in prix: i.ajoute(c, c + .5, c - .5, c)
+        return i
+    def test_ouvre_ferme_et_apprend(self):
+        from bot import memoire
+        from bot.strategie import PRINCIPAL, PRUDENT
+        base = [200 - k * .1 for k in range(700)]; i = self.ind(base + [130 + k * 2 for k in range(4)]); p = i.c[-1]     # remontée rapide dans une longue baisse
+        self.assertEqual(i.elan(24, 3), 1); self.assertNotIn(i.score, (0, 3))
+        pf = Portefeuille(); self.assertEqual(pf.decide("BTCUSDT", i, 1000, regles=PRUDENT)[0], "ATTENDRE"); self.assertFalse(pf.pos)
+        pf = Portefeuille(); act, dit = pf.decide("BTCUSDT", i, 1000, regles=PRINCIPAL); x = pf.pos["BTCUSDT"]; self.assertEqual(act, "ACHETER"); self.assertIn("Éclaireur", dit); self.assertTrue(x["ctx"]["ecl"])
+        self.assertAlmostEqual(pf.risque_ouvert(), .004, delta=.0006); self.assertEqual(len(pf.plan("BTCUSDT", i, PRINCIPAL)), 2)
+        alt = Portefeuille(); alt.decide("SOLUSDT", i, 1000, regles=PRINCIPAL); self.assertAlmostEqual(alt.pos["SOLUSDT"]["cout"] / x["cout"], .2, places=2)
+        perdus = [dict(sym="BTCUSDT", qte=1, r=-1, ctx=dict(agite=1, ecl=True))] * 12; q = Portefeuille(); _, dit = q.decide("BTCUSDT", i, 1000, regles=PRINCIPAL, souvenirs=perdus)
+        self.assertAlmostEqual(q.pos["BTCUSDT"]["cout"] / x["cout"], .5, places=2); self.assertIn("je mise moins", dit); self.assertEqual(memoire.lecon(perdus, "BTCUSDT", False, 12, 1, .5), (1.0, ""))
+        for c in (120, 110, 105): i.ajoute(c, c + .5, c - .5, c)
+        self.assertEqual(pf.decide("BTCUSDT", i, 1000 + 3 * BARRE, regles=PRINCIPAL)[0], "VENDRE"); self.assertLess(pf.trades[-1]["gain"], 0)
+    def test_laisse_la_place_et_sortie_rapide(self):
+        from bot.strategie import PRINCIPAL, PRUDENT
+        i = self.ind([100 + k * .1 for k in range(700)]); self.assertEqual(i.score, 3); pf = Portefeuille()
+        pf._ouvre("BTCUSDT", 165, 5, 10, .4, "éclaireur", PRINCIPAL, 1, dict(agite=1, ecl=True)); self.assertEqual(pf.decide("BTCUSDT", i, 1000, regles=PRINCIPAL)[0], "ACHETER"); self.assertFalse(pf.pos["BTCUSDT"]["ctx"].get("ecl")); self.assertEqual(len(pf.trades), 1)
+        j = self.ind([200 - k * .1 for k in range(700)] + [137, 138]); self.assertEqual(j.score, 1)
+        for r, mot in ((PRUDENT, "GARDER"), (PRINCIPAL, "RACHETER")): q = Portefeuille(); q._ouvre("BTCUSDT", 131, 20, 10, .5, "baisse", r, -1, dict(agite=1)); self.assertEqual(q.decide("BTCUSDT", j, 1000, regles=r)[0], mot)
+
 class FauxMarche:
     p = 170.0
     def prix(self): return {s: self.p for s in SYMS}
@@ -87,6 +112,15 @@ class Direct(unittest.TestCase):
     def test_cycle_sauvegarde_et_pas_de_doublon(self):
         self.cycle(self.bot); self.assertEqual(len(self.bot.pf.ordres), 3); json.dumps(self.bot.etat())
         b2 = self.nouveau(); self.assertEqual(b2.pf, self.bot.pf); self.cycle(b2); self.assertEqual(len(b2.pf.ordres), 3)
+    def test_cryptos_ajoutees(self):
+        from bot.strategie import AJOUTS
+        self.m.prix_ajouts = lambda: {s: self.m.p for s in AJOUTS}; self.cycle(self.bot); self.assertEqual(set(self.bot.pf.pos), set(SYMS + AJOUTS)); json.dumps(self.bot.etat())
+        self.assertLessEqual(self.bot.pf.risque_ouvert(), .037); self.assertEqual(set(self.bot.ref), set(SYMS)); self.assertFalse(self.bot._bougie_due())
+        def panne(): raise OSError
+        self.m.prix_ajouts = panne; self.t += 15; self.assertTrue(self.bot.lire_prix()); self.assertEqual(len(self.bot.pf.pos), 6)            # une panne ne ferme rien
+        self.m.prix_ajouts = lambda: {"SOLUSDT": 100.0, "XRPUSDT": float("nan")}; self.t += 15; self.bot.lire_prix(); self.assertIn("SOLUSDT", self.bot.pf.pos)       # un saut attend sa confirmation
+        self.t += 15; self.bot.lire_prix(); self.assertNotIn("SOLUSDT", self.bot.pf.pos); self.assertEqual(len(self.bot.pf.pos), 5)
+        b2 = self.nouveau(); self.assertEqual(b2.pf, self.bot.pf)
     def test_stop_en_direct(self):
         self.cycle(self.bot); self.m.p = 160.0; self.bot.lire_prix(); self.assertFalse(self.bot.pf.pos)
     def test_sans_actualite_mise_divisee(self): self.assertEqual({self.bot.risque(s) for s in SYMS}, {VIGILANCE})
@@ -406,7 +440,7 @@ class Direct(unittest.TestCase):
     def test_feu_vert(self):
         from bot import feuvert as F
         b = self.bot; self.assertEqual(F.feu(b)["couleur"], "orange"); self.cycle(b); json.dumps(F.feu(b)); self.assertEqual(F.feu(b)["couleur"], "orange")
-        b.actif_s = 200 * 86400; b.debut = b.vu - 200 * 86400; b.absences = []; b.pire = .05; b.pf.pos = {}; b.pf.trades = [dict(partiel=False)] * 10
+        b.actif_s = 200 * 86400; b.debut = b.vu - 200 * 86400; b.absences = []; b.pire = .05; b.pf.pos = {}; b.pf.trades = [dict(partiel=False)] * 30
         for v, pire, mots, c in ((10800, .05, "vert", 1), (10100, .11, "rouge", 1), (9500, .06, "rouge", 1), (9900, .05, "orange", 1)):
             b.pf.cash, b.pire = v, pire; self.assertEqual(F.feu(b)["couleur"], mots, v)
         b.pf.cash, b.pire = 10800, .05; b.absences = [[b.vu - 5 * 86400, b.vu]]; self.assertEqual(F.feu(b)["couleur"], "orange"); b.absences = []; b.marches = "or"; self.assertEqual(F.feu(b)["couleur"], "vert")
@@ -451,7 +485,7 @@ class Direct(unittest.TestCase):
     def test_memoire(self):
         from bot import memoire
         def lot(r, n): return [dict(sym="BTCUSDT", qte=1, ctx=dict(agite=.5), r=r)] * n
-        k = ("BTCUSDT", True, False); self.assertEqual([memoire.avis(lot(-1, 9), k), memoire.avis(lot(-1, 10), k), memoire.avis(lot(1, 40), k), memoire.avis(lot(-1, 40), ("BTCUSDT", False, False)), memoire.avis([dict(sym="BTCUSDT", qte=1)] * 20, k)], [1, .5, 1, 1, 1])
+        k = ("BTCUSDT", True, False, False); self.assertEqual([memoire.avis(lot(-1, 9), k), memoire.avis(lot(-1, 10), k), memoire.avis(lot(1, 40), k), memoire.avis(lot(-1, 40), ("BTCUSDT", False, False, False)), memoire.avis([dict(sym="BTCUSDT", qte=1)] * 20, k)], [1, .5, 1, 1, 1])
         self.assertGreater(len(memoire.anciens()), 200)
 
     def test_partout_et_notes(self):

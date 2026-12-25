@@ -25,7 +25,7 @@ def groupes(pf):
 
 def contexte(c):
     if not c: return ["- Ce pari a commencé avant le carnet : sa situation de départ n'a pas été enregistrée."]
-    return ["- Les 3 tendances (20, 50 et 100 jours) étaient d'accord.",
+    return ["- Éclaireur : un mouvement récent et net, alors que les 3 tendances n'étaient pas d'accord. Petite mise, stop proche." if c.get("ecl") else "- Les 3 tendances (20, 50 et 100 jours) étaient d'accord.",
             f"- Marché {'agité' if c['agite'] > 1 else 'calme'} : ses mouvements valaient {nb(c['agite'], 1)} fois ceux des 100 derniers jours.",
             f"- Risque de l'actualité mondiale : {round(c['actu'])} sur 100" + (", donc mise divisée par deux." if c["actu"] >= 45 else "."),
             f"- Le cours était déjà à {nb(c['elan'], 0)} mouvements moyens de sa tendance de 100 jours."] + eco(c.get("eco"))
@@ -63,7 +63,8 @@ def lecons(pf, vieux):
         if not lot: L.extend(["Aucun trade terminé pour l'instant.", ""]); return
         L.extend(["| Situation | Trades | Gagnés | Moyenne | Ce que ça dit |", "|---|---|---|---|---|"])
         for n, f in [(f"{nom(s)}, à la {'hausse' if h else 'baisse'}", lambda x, s=s, h=h: (x["sym"], x["qte"] > 0) == (s, h)) for s in dict.fromkeys(x["sym"] for x in lot) for h in (True, False)] + \
-                    [(f"Marché {'agité' if a else 'calme'}, à la {'hausse' if h else 'baisse'}", lambda x, a=a, h=h: (x["ctx"]["agite"] > 1, x["qte"] > 0) == (a, h)) for h in (True, False) for a in (False, True)]:
+                    [(f"Marché {'agité' if a else 'calme'}, à la {'hausse' if h else 'baisse'}", lambda x, a=a, h=h: (x["ctx"]["agite"] > 1, x["qte"] > 0) == (a, h)) for h in (True, False) for a in (False, True)] + \
+                    [("Éclaireurs" if e else "Paris principaux", lambda x, e=e: bool(x["ctx"].get("ecl")) == e) for e in (False, True)]:
             r = [x["r"] for x in lot if x.get("ctx") and f(x)]
             if r: L.append(f"| {n} | {len(r)} | {sum(v > 0 for v in r)} | {memoire.nb(moy(r))} | {'trop peu pour conclure' if len(r) < 30 else 'rapporte' if moy(r) > .2 else 'perd' if moy(r) < -.05 else 'presque nul'} |")
         L.append("")
@@ -76,7 +77,8 @@ def lecons(pf, vieux):
     if vieux: causes(vieux)
     L += ["## Ce que j'ai testé", "- **Réduire la mise après des erreurs semblables :** testé sur 2017-2026, ça baisse le plus souvent un peu les gains. Quelques gros gagnants paient toutes les petites pertes : en réduisant la mise après des pertes, on en rate une partie. L'élève Mémoire continue l'essai en direct.",
           "- **Miser plus quand le marché est calme :** ça rapporte plus, mais la pire chute dépasse 10 %. L'élève Calme fait l'essai.",
-          "- **Levier, Solana, stop serré :** chacun a son élève à l'école. Le bot principal ne change que si les preuves sont solides, et c'est toi qui décides."]
+          "- **Trader plus, avec des éclaireurs et 3 cryptos de plus :** environ 20 trades par mois au lieu de 3 ou 4. Dans le test : +72 % depuis 2023 contre +61 %, avec une pire chute de 9,4 % contre 8,6 %. Les réglages ont été choisis en voyant ces résultats, donc ce n'est pas une preuve. C'est surtout un moyen d'apprendre plus vite en direct, et l'élève Prudent garde les anciennes règles pour comparer.",
+          "- **Levier, stop serré :** chacun a son élève à l'école. Le bot principal ne change que si les preuves sont solides, et c'est toi qui décides."]
     return "\n".join(L) + "\n"
 
 def bilan(m, lot):

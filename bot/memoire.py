@@ -9,7 +9,7 @@ def anciens():
     try: return json.loads(FICHIER.read_text())
     except (OSError, ValueError): return []
 
-def situation(x): return x["sym"], x["qte"] > 0, x["ctx"]["agite"] > 1
+def situation(x): return x["sym"], x["qte"] > 0, x["ctx"]["agite"] > 1, bool(x["ctx"].get("ecl"))      # un éclaireur ne se compare qu'à des éclaireurs
 def semblables(trades, cle): return [x["r"] for x in trades if x.get("ctx") and x.get("r") is not None and situation(x) == cle][-FENETRE:]
 def relire(trades, cle):
     """Ce que disent les paris semblables, relus avant de décider."""
@@ -19,6 +19,13 @@ def avis(trades, cle):
     """Part de la mise à garder : la moitié si les paris semblables ont perdu en moyenne."""
     r = semblables(trades, cle)
     return 0.5 if len(r) >= MINI and sum(r) / len(r) < 0 else 1.0
+
+def lecon(trades, sym, hausse, n, plus, moins):
+    """Ce que les derniers éclaireurs sur ce marché, dans ce sens, apprennent pour la mise : (multiplicateur, phrase)."""
+    r = [x["r"] for x in trades if n and x["sym"] == sym and (x["qte"] > 0) == hausse and (x.get("ctx") or {}).get("ecl") and x.get("r") is not None][-n:]
+    if len(r) < MINI - 2: return 1.0, ""
+    m = sum(r) / len(r); f = plus if m > .1 else moins if m < -.1 else 1.0
+    return f, f"Mes {len(r)} derniers éclaireurs de ce genre ont donné {nb(m)} fois le risque en moyenne : " + ("je mise plus." if f > 1 else "je mise moins." if f < 1 else "je garde la mise normale.")
 
 def nb(x): return f"{x:+.1f}".replace(".", ",").replace("-", "−")
 def cause(x):

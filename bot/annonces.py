@@ -5,12 +5,13 @@ from .calendrier import prochaines
 from .ecole import ELEVES
 try: FRANCE = ZoneInfo("Europe/Paris")
 except Exception: FRANCE = None      # Windows n'a pas toujours la liste des fuseaux : on prend l'heure de l'ordinateur
-NOMS = {"PAXGUSDT": "Or", "BTCUSDT": "Bitcoin", "ETHUSDT": "Ethereum"}
+from .strategie import SYMS
+NOMS = {"PAXGUSDT": "Or", "BTCUSDT": "Bitcoin", "ETHUSDT": "Ethereum", "SOLUSDT": "Solana"}
 def nom(s): return NOMS.get(s, s.replace("USDT", ""))
 def nb(x, d=2):
     x = round(x, d) + 0.0      # évite « −0,00 »
     return f"{x:,.{d}f}".replace(",", " ").replace(".", ",").replace("-", "−")
-def usd(x): return nb(x) + " $"
+def usd(x): return nb(x, 4 if 0 < abs(x) < 10 else 2) + " $"
 def duree(s): return f"{round(s / 60)} minutes" if s < 5400 else f"{round(s / 3600)} heures" if s < 172800 else f"{round(s / 86400)} jours"
 def signe(x, fin=" $"): return ("+" if x >= 0 else "") + nb(x) + fin
 def pct(x): return signe(x * 100, " %")
@@ -29,13 +30,13 @@ def soir(t):
 def point(bot):
     """Le petit message du soir."""
     pf, t = bot.pf, int(bot.h()); hier = next((c[1] for c in reversed(bot.courbe) if c[0] <= t - 86400), pf.depart)
-    probleme = {"arret": "**Le bot est à l'arrêt** et attend ta décision.", "pause": "**Le bot est en pause.**"}.get(pf.etat, "**Tout va bien, le bot tourne.**" if set(bot.vues) >= set(bot.syms) else "**Attention :** le bot surveille les prix, mais il n'a pas reçu les cours sur 4 heures qui servent à décider. Il n'achète rien en attendant.")
+    probleme = {"arret": "**Le bot est à l'arrêt** et attend ta décision.", "pause": "**Le bot est en pause.**"}.get(pf.etat, "**Tout va bien, le bot tourne.**" if set(bot.vues) >= set(bot.syms) & set(SYMS) else "**Attention :** le bot surveille les prix, mais il n'a pas reçu les cours sur 4 heures qui servent à décider. Il n'achète rien en attendant.")
     L = [probleme, "", f"Capital : **{usd(pf.valeur())}** ({pct(pf.valeur() / hier - 1)} en 24 h, {pct(pf.valeur() / pf.depart - 1)} depuis le début). Argent fictif.", "",
          f"Ordres du jour : {sum(o['t'] > t - 86400 for o in pf.ordres)}. Ordres ouverts : {len(pf.pos)}.", ""]
     for s in bot.visibles:
         p, v = pf.pos.get(s), bot.vues.get(s)
         if p: L.append(f"- {nom(s)} : ouvert à la {'hausse' if p['qte'] > 0 else 'baisse'}, {signe(p['qte'] * pf.prix[s] - p['cout'])} pour l'instant, stop à {usd(p['stop'])}.")
-        elif v: L.append(f"- {nom(s)} : {v['sc']} signal{'' if v['sc'] < 2 else 's'} sur 3".replace("signals", "signaux") + (", il en faut 3 pour acheter" + (", 0 avec une baisse installée pour parier à la baisse." if bot.baisse else ".") if v["sc"] < 3 else "."))
+        elif v: L.append(f"- {nom(s)} : rien d'ouvert. {v['r']}")
     if a := agenda(t, 2): L += [""] + a
     return "\n".join(L) + "\n"
 

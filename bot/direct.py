@@ -1,9 +1,11 @@
 """Le bot en direct, avec de l'argent FICTIF. Ce fichier ne contient aucun moyen de passer un ordre réel."""
 import json, math, os, threading, time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from . import actualite, calendrier, economie, feuvert, marche, memoire
 from .ecole import Ecole
-from .strategie import BARRE, FRAIS, GLISSE, MARCHES, MARGES, OR, NORMAL, PRINCIPAL, SYMS, Indicateurs, Portefeuille
+from .strategie import AJOUTS, BARRE, FRAIS, GLISSE, MARCHES, MARGES, OR, PRINCIPAL, SANS_BAISSE, SYMS, Indicateurs, Portefeuille
 
 SAUT = 0.08        # un écart de 8 % entre deux lectures doit être confirmé
 ABSENCE = 300      # au-delà de 5 min sans lecture, le bot était absent
@@ -17,6 +19,7 @@ class Bot:
         self.verrou = threading.RLock()
         self.actu = dict(t=0, risque=None, risque_or=None, parts={}, peur=None, sources_ok=[], sources_ko=[], articles=[])
         self.vues, self.erreur, self.maj = {}, "Connexion aux marchés…", 0
+        self.lus, self.sauts = {}, {}         # cryptos ajoutées : heure du dernier prix, sauts à confirmer
         self.neuf()
         self.alerte = None
         self.charge()
@@ -62,27 +65,32 @@ class Bot:
         return r if self.h() - self.actu["t"] < 3600 and r is not None else 45
 
     @property
+    def regles(self): return PRINCIPAL if self.baisse else SANS_BAISSE
+    @property
     def syms(self): return MARCHES[self.marches]
     @property
-    def visibles(self): return [s for s in SYMS if s in self.syms or s in self.pf.pos]
+    def visibles(self): return [s for s in SYMS + AJOUTS if s in self.syms or s in self.pf.pos]
 
     def reference(self, p):
-        """« Acheter et garder » suit les marchés choisis ; un changement garde la valeur déjà atteinte."""
-        if self.ref is not None and set(self.ref) == set(self.syms): return
+        """« Acheter et garder » suit l'or, Bitcoin et Ethereum, selon les marchés choisis ; un changement garde la valeur déjà atteinte."""
+        if self.ref is not None and set(self.ref) == set(base := [s for s in SYMS if s in self.syms]): return
         val = self.pf.depart if self.ref is None else sum(q * p[s] for s, q in self.ref.items())
-        self.ref = {s: val / len(self.syms) / (p[s] * (1 + GLISSE) * (1 + FRAIS)) for s in self.syms}
+        base = [s for s in SYMS if s in self.syms]; self.ref = {s: val / len(base) / (p[s] * (1 + GLISSE) * (1 + FRAIS)) for s in base}
 
     def lire_actualite(self):
         a = self.collecte()
         with self.verrou:
             self.actu = a
             if a["risque"] is not None and self.pf.prix:
-                n = len(self.pf.ordres); self.pf.actualite({s: self.risque(s) for s in SYMS}, int(self.h()))
+                n = len(self.pf.ordres); self.pf.actualite({s: self.risque(s) for s in SYMS + AJOUTS if s in self.pf.prix}, int(self.h()))
                 if len(self.pf.ordres) > n: self.sauve()
         if a["risque"] is not None: self.ecole.actualite(self.risque, int(self.h()))
 
     def lire_prix(self):
-        p = self.marche.prix()
+        with ThreadPoolExecutor(1) as ex:
+            autres = ex.submit(lambda: self.marche.prix_ajouts()); p = self.marche.prix()
+        try: autres = autres.result()
+        except Exception: autres = {}       # ces marchés attendent la lecture suivante, les trois premiers continuent
         with self.verrou:
             t = int(self.h())
             if not all(math.isfinite(p[s]) and p[s] > 0 for s in SYMS): raise ConnectionError("cours illisible reçu, ignoré")
@@ -97,7 +105,13 @@ class Bot:
                 else: self.absences = (self.absences + [[self.vu, t]])[-100:]
             self.vu = self.maj = t; self.erreur = None
             self.debut = self.debut or t; self.reference(p)
-            vendu = [self.pf.tick(s, p[s], t) for s in SYMS]
+            bons = {}
+            for s, x in autres.items():
+                if not (math.isfinite(x) and x > 0): continue
+                v = self.pf.prix.get(s)
+                if v and abs(x / v - 1) > SAUT and not (s in self.sauts and abs(x / self.sauts[s] - 1) < 0.02): self.sauts[s] = x; self.rejets += 1; continue
+                self.sauts.pop(s, None); bons[s] = x; self.lus[s] = t
+            vendu = [self.pf.tick(s, x, t) for s, x in ({s: p[s] for s in SYMS} | bons).items()]
             self.pire = max(self.pire, self.pf.baisse())
             if not self.courbe or t - self.courbe[-1][0] >= 900 or any(vendu):
                 self.courbe.append([t, round(self.pf.valeur(), 2), round(sum(q * p[s] for s, q in self.ref.items()), 2)])
@@ -107,35 +121,45 @@ class Bot:
 
     def relit(self, s, ind):
         """Avant de décider, relit les paris semblables. C'est noté au carnet ; seul l'élève Mémoire change sa mise."""
-        p = self.pf.pos.get(s); hausse = p["qte"] > 0 if p else {3: True, 0: False}.get(ind.score)
-        return memoire.relire([*self.souvenirs, *self.pf.trades], (s, hausse, ind.agitation > 1)) if hausse is not None and ind.pret else None
+        if not ind.pret: return None
+        p, r = self.pf.pos.get(s), self.regles
+        if p: hausse, ecl = p["qte"] > 0, bool((p.get("ctx") or {}).get("ecl"))
+        elif ind.score == 3 or ind.score == 0 and ind.alignees(-1): hausse, ecl = ind.score == 3, False
+        elif e := ind.elan(r.ecl_n, r.ecl_marge): hausse, ecl = e > 0, True
+        else: return None
+        return memoire.relire([*self.souvenirs, *self.pf.trades], (s, hausse, ind.agitation > 1, ecl))
 
     def lire_bougies(self):
-        lot = {s: self.marche.bougies(s) for s in SYMS}
+        lot, fini = {s: self.marche.bougies(s) for s in SYMS}, int(self.h()) // BARRE * BARRE
+        for s in AJOUTS:
+            if self._ajout_du(s, fini):
+                try: lot[s] = self.marche.bougies(s)
+                except Exception: pass
         with self.verrou:
             t = int(self.h())
             if t - self.maj > 60: return      # jamais d'ordre sur un cours vieux de plus d'une minute
             for s, b in lot.items():
                 clos = [x for x in b if x[0] + BARRE <= t]
+                if s in AJOUTS and (t - self.lus.get(s, 0) > 60 or len(clos) < 600 or clos[-1][0] + BARRE != t // BARRE * BARRE): continue      # il réessaie à la lecture suivante
                 if len(clos) < 600 or clos[-1][0] + BARRE != t // BARRE * BARRE: raise ConnectionError("dernière bougie pas encore disponible")
                 if any(not (0 < x[3] <= min(x[1], x[4]) and max(x[1], x[4]) <= x[2]) for x in clos): raise ConnectionError("bougies incohérentes reçues, ignorées")
                 ind = Indicateurs(MARGES.get(s, 0)); ligne = []
                 for x in clos:
-                    ind.ajoute(*x[1:]); ligne.append([x[0] + BARRE, x[4], round(ind.moyennes[1], 2) if len(ind.c) >= 300 else None])
+                    ind.ajoute(*x[1:]); ligne.append([x[0] + BARRE, x[4], round(ind.moyennes[1], 2 if x[4] > 10 else 4) if len(ind.c) >= 300 else None])
                 fin = clos[-1][0] + BARRE
                 v = self.vues.get(s)
                 if self.derniere.get(s) != fin:
                     # Un marché retiré n'est plus acheté, mais sa position reste surveillée jusqu'à la vente.
                     relu = self.relit(s, ind)
                     avant = s in self.pf.pos
-                    if s in self.syms or s in self.pf.pos: act, exp = self.pf.decide(s, ind, t, self.risque(s), self.pf.prix[s], PRINCIPAL if self.baisse else NORMAL)
+                    if s in self.syms or s in self.pf.pos: act, exp = self.pf.decide(s, ind, t, self.risque(s), self.pf.prix[s], self.regles if s in self.syms else replace(self.regles, eclaireur=0.0), self.souvenirs)
                     else: act, exp = "ATTENDRE", "Marché ajouté : première décision à la prochaine clôture, sous 4 heures."
                     if not avant and self.eco and (p := self.pf.pos.get(s)) and p.get("ctx"): p["ctx"]["eco"] = economie.resume(self.eco)      # noté avec le pari, sans effet sur la mise
                     self.derniere[s] = fin
                     self.journal.append(dict(t=fin, sym=s, action=act, raison=exp, relu=relu)); self.journal = self.journal[-500:]
                     self.sauve()
                 j = next((x for x in reversed(self.journal) if x["sym"] == s), {})
-                self.vues[s] = dict(ma=ind.moyennes, sc=ind.score, h=list(ind.hausse), a=j.get("action", "ATTENDRE"), r=j.get("raison", ""), serie=ligne[-540:])
+                self.vues[s] = dict(ma=ind.moyennes, sc=ind.score, h=list(ind.hausse), a=j.get("action", "ATTENDRE"), r=j.get("raison", ""), plan=self.pf.plan(s, ind, self.regles) if s in self.syms or s in self.pf.pos else [], pari=s in self.pf.pos, serie=ligne[-540:])
 
     def lire_economie(self):
         """Une panne garde les derniers chiffres connus. Renvoie l'attente avant la prochaine lecture."""
@@ -176,9 +200,10 @@ class Bot:
             if self._bougie_due(): self.lire_bougies()
         finally: self.lire_ecole()
 
+    def _ajout_du(self, s, fin): return s in self.lus and s in self.visibles and (s not in self.vues or self.derniere.get(s) != fin)
     def _bougie_due(self):
         fin = int(self.h()) // BARRE * BARRE
-        return len(self.vues) < len(SYMS) or (any(self.derniere.get(s) != fin for s in SYMS) and self.h() - fin > 5)
+        return any(s not in self.vues for s in SYMS) or (any(self.derniere.get(s) != fin for s in SYMS) or any(self._ajout_du(s, fin) for s in AJOUTS)) and self.h() - fin > 5
 
     # --- boutons ---
     def stop(self):
@@ -214,6 +239,7 @@ class Bot:
                 ["Actualité", len(a["sources_ok"]) >= 4 and t - a["t"] < 3600, f"{len(a['sources_ok'])} sources sur {len(actualite.FLUX)}"],
                 ["Présence sur 7 jours", trou < 3600, "aucune coupure" if not semaine else f"{len(semaine)} coupure{'s' if len(semaine) > 1 else ''}, {trou / 3600:.1f} h sans surveillance".replace(".", ",")],
                 ["Deuxième source de prix", True, "pas de réponse, Binance ou Kraken seul" if (c := getattr(self.marche, "controle", None)) is None else f"écart maximum {c * 100:.2f} %".replace(".", ",")],
+                ["Cryptos ajoutées", all(t - self.lus.get(s, 0) < 300 for s in AJOUTS if s in self.visibles), "Solana, BNB et XRP suivis" if all(t - self.lus.get(s, 0) < 300 for s in AJOUTS) else "prix en attente : les stops de ces marchés ne sont pas surveillés"],
                 ["Cours aberrants bloqués", True, str(self.rejets)]]
 
     def etat(self):
@@ -223,5 +249,5 @@ class Bot:
             return dict(eco=self.eco, annonces=calendrier.prochaines(int(self.h()), 45)[:4], sante=self.sante(), feu=feuvert.feu(self), actif_s=self.actif_s, pire=self.pire, alerte=self.alerte, gagnants=sum(x["gain"] > 0 for x in pf.trades), gains=sum(x["gain"] for x in pf.trades),
                 nt=sum(not x["partiel"] for x in pf.trades), mode="direct", t=int(self.h()), maj=self.maj, erreur=self.erreur, etat=pf.etat, v=pf.valeur(), depart=pf.depart, sommet=pf.sommet,
                 cash=pf.cash, debut=self.debut, courbe=allege, risque=self.actu["risque"], actu={**self.actu, "articles": self.actu["articles"][:80]},
-                m={s: dict(v, p=pf.prix.get(s), pos=pf.pos.get(s)) for s, v in self.vues.items() if s in self.visibles}, marches=self.marches, baisse=self.baisse, expo=pf.exposition() / pf.valeur(), risque_or=self.actu["risque_or"],
+                m={s: dict(v, plan=v["plan"] if v["pari"] == (s in pf.pos) else [], p=pf.prix.get(s), pos=pf.pos.get(s)) for s, v in self.vues.items() if s in self.visibles}, marches=self.marches, baisse=self.baisse, expo=pf.exposition() / pf.valeur(), risque_or=self.actu["risque_or"],
                 ordres=pf.ordres[-60:], dernier=pf.trades[-1]["gain"] if pf.trades else None, ntrades=len(pf.trades), nordres=len(pf.ordres))

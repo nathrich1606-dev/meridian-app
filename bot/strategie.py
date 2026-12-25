@@ -1,10 +1,11 @@
 """Règles de décision et portefeuille. Le test historique et le direct utilisent EXACTEMENT ce code."""
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field, asdict, replace
 from . import memoire
 
 OR = "PAXGUSDT"   # PAX Gold : un jeton adossé à une once d'or, coté 24 h/24
 SYMS = (OR, "BTCUSDT", "ETHUSDT")
-MARCHES = {"or": (OR,), "tout": SYMS, "cryptos": ("BTCUSDT", "ETHUSDT")}
+AJOUTS = ("SOLUSDT", "BNBUSDT", "XRPUSDT")     # ajoutées en version 16, avec de petites mises : elles tombent souvent en même temps que Bitcoin
+MARCHES = {"or": (OR,), "tout": SYMS + AJOUTS, "cryptos": ("BTCUSDT", "ETHUSDT") + AJOUTS}
 BARRE = 14400  # bougies de 4 heures
 
 # Réglages choisis avant le premier test, jamais retouchés pour embellir le résultat.
@@ -21,6 +22,7 @@ ARRET = 0.10                 # arrêt complet à -10 % depuis le plus haut
 MARGES = {OR: 4.0}
 PORTAGE = 0.0001 / 28800     # coût d'emprunt : 0,01 % toutes les 8 h (environ 11 % par an) sur ce qui est emprunté
 REPOS = 18                   # 3 jours d'attente après un stop
+REPOS_ECL = 3                # 12 heures après le stop d'un éclaireur
 VIGILANCE, CRISE = 45, 75    # seuils du risque mondial
 
 
@@ -40,10 +42,25 @@ class Regles:
     calme: float = 1.0           # mise multipliée quand le marché bouge moins que sur ses 100 derniers jours
     agite: float = 1.0           # et quand il bouge plus
     memoire: bool = False        # demi-mise si les paris semblables ont perdu
+    # L'éclaireur : un petit pari rapide quand les 3 tendances ne sont pas d'accord.
+    eclaireur: float = 0.0       # part du risque normal ; 0 : aucun
+    ecl_n: int = 60              # moyenne suivie, en bougies de 4 h
+    ecl_marge: float = 1.0       # il faut la dépasser nettement, en amplitude moyenne
+    ecl_stop: float = 4.0        # distance de son stop, plus proche que celui du pari principal
+    ecl_baisse: bool = True      # parie aussi à la baisse
+    ecl_memoire: int = 0         # apprend de ses N derniers éclaireurs semblables ; 0 : n'apprend pas
+    ecl_plus: float = 1.5        # mise multipliée s'ils ont gagné en moyenne
+    ecl_moins: float = 0.5       # et s'ils ont perdu
+    mise_plus: float = 1.0       # part de la mise normale sur les cryptos ajoutées, plus agitées
+    casse: int = 2               # un pari principal à la baisse est fermé quand le cours repasse au-dessus de tant de tendances
+    def part(self, s): return 1.0 if s in SYMS else self.mise_plus
     def marge_de(self, s): return MARGES.get(s, 0.0) if self.marge is None else self.marge
 
 NORMAL = Regles()                             # à la hausse seulement
-PRINCIPAL = Regles(baisse=0.5, aligne=True)   # le bot principal : aussi à la baisse, demi-mise, si la baisse est installée
+PRUDENT = Regles(baisse=0.5, aligne=True)     # l'ancien bot, jusqu'à la version 15 : aussi à la baisse, demi-mise, si la baisse est installée
+# Le bot principal : le même, plus des éclaireurs, et une sortie plus rapide des paris à la baisse. Réglages choisis en voyant les deux périodes, avant et après 2023 : le test ne prouve rien, voir outils/test_eclaireurs.py
+PRINCIPAL = replace(PRUDENT, eclaireur=0.4, ecl_n=24, ecl_marge=3.0, ecl_stop=2.5, ecl_memoire=12, ecl_plus=1.0, ecl_moins=0.5, casse=1, mise_plus=0.2)
+SANS_BAISSE = replace(PRINCIPAL, baisse=0.0, ecl_baisse=False)     # quand tu refuses les paris à la baisse
 
 class Indicateurs:
     """Moyennes mobiles et amplitude, mises à jour bougie par bougie (aucun regard vers le futur)."""
@@ -78,6 +95,9 @@ class Indicateurs:
     def moyennes(self): return [s / n for s, n in zip(self.sommes, self.moy)]
     @property
     def score(self): return sum(self.hausse)
+    def elan(self, n, marge):
+        """Mouvement récent : 1 si le cours est nettement au-dessus de sa moyenne de n bougies, -1 nettement au-dessous, 0 entre les deux."""
+        e = self.c[-1] - sum(self.c[-n:]) / n; return 1 if e > marge * self.atr else -1 if e < -marge * self.atr else 0
     def alignees(self, sens):
         """Les moyennes courte, normale et longue sont dans l'ordre d'une hausse (1) ou d'une baisse (-1) installée."""
         m = self.moyennes; return all((a - b) * sens > 0 for a, b in zip(m, m[1:]))
@@ -94,6 +114,7 @@ class Portefeuille:
     etat: str = "actif"                          # actif | pause | arret
     crise: bool = False                          # anciennes sauvegardes
     crises: dict = field(default_factory=dict)   # sym -> crise en cours
+    repos_ecl: dict = field(default_factory=dict)   # sym -> même chose, pour les éclaireurs
     trades: list = field(default_factory=list)
     ordres: list = field(default_factory=list)
 
@@ -171,7 +192,8 @@ class Portefeuille:
         if p and ((prix if bas is None else bas) <= p["stop"] if long else (prix if haut is None else haut) >= p["stop"]):
             sortie = (min if long else max)(p["stop"], prix if ouverture is None else ouverture)
             self._vend(s, sortie, t, "stop de protection touché")
-            self.repos[s] = t + REPOS * BARRE
+            if (p.get("ctx") or {}).get("ecl"): self.repos_ecl[s] = t + REPOS_ECL * BARRE
+            else: self.repos[s] = t + REPOS * BARRE
             vendu = True
         self.sommet = max(self.sommet, self.valeur())
         if self.etat == "actif" and self.baisse() >= ARRET:
@@ -188,8 +210,18 @@ class Portefeuille:
         if not ind.pret: return "ATTENDRE", "Pas encore assez d'historique (100 jours nécessaires)."
         sc = ind.score
         tend = f"le cours est au-dessus de {sc} de ses 3 tendances (20, 50 et 100 jours)"
+        sens = 1 if sc == 3 else -1 if sc == 0 and regles.baisse and (not regles.aligne or ind.alignees(-1)) else 0
+        if p and (p.get("ctx") or {}).get("ecl"):
+            cote = 1 if p["qte"] > 0 else -1; e = ind.elan(regles.ecl_n, regles.ecl_marge if regles.eclaireur else 0)
+            if sens == cote and regles.eclaireur and risque < CRISE and t >= self.repos.get(s, 0): self._vend(s, prix, t, "la tendance se confirme : l'éclaireur laisse la place à un pari principal"); p = None
+            elif e == -cote:
+                self._vend(s, prix, t, "le mouvement s'est retourné")
+                return ("VENDRE" if cote > 0 else "RACHETER"), "Le mouvement récent s'est retourné : l'éclaireur est fermé sans attendre le stop."
+            else:
+                p["haut"] = (max if cote > 0 else min)(p["haut"], prix); p["stop"] = (max if cote > 0 else min)(p["stop"], p["haut"] - cote * regles.ecl_stop * ind.atr)
+                return "GARDER", f"Éclaireur : le petit mouvement à la {'hausse' if cote > 0 else 'baisse'} continue. Le stop suit de près."
         if p and p["qte"] < 0:
-            if sc >= 2:
+            if sc >= regles.casse:
                 self._vend(s, prix, t, "la baisse s'est cassée")
                 return "RACHETER", f"La baisse s'est cassée : {tend}. Le pari à la baisse est fermé."
             p["haut"] = min(p["haut"], prix)
@@ -203,8 +235,8 @@ class Portefeuille:
             p["stop"] = max(p["stop"], p["haut"] - regles.stop_atr * ind.atr)
             return "GARDER", f"La hausse tient : {tend}. Le stop suit le cours."
         if risque >= CRISE: return "ATTENDRE", "Actualité trop risquée : aucun nouvel achat."
+        if regles.eclaireur and (not sens or t < self.repos.get(s, 0)): return self._eclaire(s, ind, prix, t, risque, regles, sc, souvenirs)
         if t < self.repos.get(s, 0): return "ATTENDRE", "Un stop vient d'être touché : 3 jours de repos avant de racheter."
-        sens = 1 if sc == 3 else -1 if sc == 0 and regles.baisse and (not regles.aligne or ind.alignees(-1)) else 0
         if not sens: return "ATTENDRE", f"Pas assez net : {tend}. Il en faut 3 pour acheter{', 0 avec une baisse installée pour parier à la baisse' if regles.baisse else ''}."
         if regles.risque_total - self.risque_ouvert() < regles.risque / 4: return "ATTENDRE", "Signal d'achat, mais assez de risque déjà engagé sur les autres positions."
         demi = risque >= VIGILANCE
@@ -212,11 +244,33 @@ class Portefeuille:
         f = (0.5 if demi else 1) * (regles.conviction if fort else 1) * (regles.baisse if sens < 0 else 1)
         ctx = dict(agite=round(ind.agitation, 3), elan=round(abs(prix - ind.moyennes[-1]) / ind.atr, 1), actu=risque)
         f *= regles.agite if ctx["agite"] > 1 else regles.calme
-        if regles.memoire: f *= memoire.avis([*souvenirs, *self.trades], (s, sens > 0, ctx["agite"] > 1))
-        o = self._ouvre(s, prix, regles.stop_atr * ind.atr, t, f, f"{'hausse' if sens > 0 else 'baisse'} confirmée sur les 3 tendances" + (", tendance installée : mise plus forte" if fort else ""), regles, sens, ctx)
+        if regles.memoire: f *= memoire.avis([*souvenirs, *self.trades], (s, sens > 0, ctx["agite"] > 1, False))
+        o = self._ouvre(s, prix, regles.stop_atr * ind.atr, t, f * regles.part(s), f"{'hausse' if sens > 0 else 'baisse'} confirmée sur les 3 tendances" + (", tendance installée : mise plus forte" if fort else ""), regles, sens, ctx)
         if not o: return "ATTENDRE", "Signal d'achat, mais plus assez d'argent disponible."
         if sens < 0: return "PARIER À LA BAISSE", "Baisse confirmée sur les 3 tendances : il gagne si le cours descend." + (" Mise divisée par deux à cause de l'actualité." if demi else "")
         return "ACHETER", "Hausse confirmée sur les 3 tendances." + (" Mise divisée par deux à cause de l'actualité." if demi else "")
+
+    def _eclaire(self, s, ind, prix, t, risque, regles, sc, souvenirs=()):
+        """Les tendances ne sont pas d'accord : petit pari dans le sens du mouvement récent, avec un stop proche."""
+        e = ind.elan(regles.ecl_n, regles.ecl_marge); j = round(regles.ecl_n / 6)
+        if t < self.repos_ecl.get(s, 0): return "ATTENDRE", "Un éclaireur vient de toucher son stop : 12 heures de repos."
+        if not e or (e < 0 and not regles.ecl_baisse): return "ATTENDRE", f"Pas de mouvement net : le cours est trop près de sa moyenne de {j} jours."
+        ctx = dict(agite=round(ind.agitation, 3), elan=round(abs(prix - ind.moyennes[-1]) / ind.atr, 1), actu=risque, ecl=True)
+        nom = "hausse" if e > 0 else "baisse"; f, lu = memoire.lecon([*souvenirs, *self.trades], s, e > 0, regles.ecl_memoire, regles.ecl_plus, regles.ecl_moins)
+        o = self._ouvre(s, prix, regles.ecl_stop * ind.atr, t, regles.eclaireur * f * regles.part(s) * (0.5 if risque >= VIGILANCE else 1), f"éclaireur : {nom} récente, sur {j} jours", regles, e, ctx)
+        if not o: return "ATTENDRE", "Mouvement repéré, mais plus assez d'argent disponible."
+        return ("ACHETER" if e > 0 else "PARIER À LA BAISSE"), f"Éclaireur : {nom} depuis peu, alors que les 3 tendances ne sont pas d'accord ({sc} sur 3 à la hausse). Petite mise et stop proche." + (" " + lu if lu else "")
+
+    def plan(self, s, ind, regles):
+        """Ce que le bot attend, prix à l'appui : [(ce qui se passe, prix)]. Recalculé à chaque décision."""
+        if not ind.pret or self.etat != "actif": return []
+        p, a = self.pos.get(s), ind.atr; haut = sorted(m + (0 if h else ind.marge * a) for m, h in zip(ind.moyennes, ind.hausse)); bas = sorted((m - (ind.marge * a if h else 0) for m, h in zip(ind.moyennes, ind.hausse)), reverse=True)
+        n = regles.ecl_n; base = sum(ind.c[-n + 1:]) / n; ecl = lambda c: (base + c * regles.ecl_marge * a) * n / (n - 1)      # prix de clôture qui déclencherait un éclaireur
+        if p and (p.get("ctx") or {}).get("ecl"): c = 1 if p["qte"] > 0 else -1; return [("Je ferme si le stop est touché", p["stop"]), (f"Je change d'avis si une bougie de 4 h finit {'sous' if c > 0 else 'au-dessus de'}", ecl(-c))]
+        if p and p["qte"] > 0: return [("Je ferme si le stop est touché", p["stop"]), ("Je change d'avis si une bougie de 4 h finit sous", bas[1])]
+        if p: return [("Je ferme si le stop est touché", p["stop"]), ("Je change d'avis si une bougie de 4 h finit au-dessus de", haut[regles.casse - 1])]
+        if not regles.eclaireur: return []
+        return [("Je parie à la hausse si une bougie de 4 h finit au-dessus de", min(ecl(1), haut[-1]))] + ([("Je parie à la baisse si une bougie de 4 h finit sous", ecl(-1))] if regles.ecl_baisse else [])
 
     def actualite(self, risques, t):
         """risques : {sym: 0-100}. En crise, on allège de moitié, une seule fois par crise."""

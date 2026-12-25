@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 from .strategie import ARRET
-JOURS, TRADES = 180, 10
+JOURS, TRADES = 180, 30
 try: FOURCHETTE = json.loads((Path(__file__).resolve().parent.parent / "data" / "reel.json").read_text())["fourchette"]
 except (OSError, ValueError, KeyError): FOURCHETTE = []
 

@@ -8,7 +8,7 @@ Ce que nous avons construit, et pourquoi. Claude complète cette page à chaque 
 - Un bot qui analyse les marchés et l'actualité, avec de l'argent fictif d'abord. Ton argent viendra ensuite, en petites sommes, seulement si les résultats sont là.
 - Une belle application, dont tu peux être fier.
 - Le même niveau de risque, même quand on ajoute des choses.
-- Peu de marchés, mais bien suivis : l'or, Bitcoin et Ethereum.
+- Un bot actif, qui ouvre plus de paris et comprend pourquoi, sur plus de monnaies.
 - Regarder le présent et l'avenir, pas seulement le passé.
 
 ## 22 décembre 2026
@@ -30,21 +30,28 @@ Ce que nous avons construit, et pourquoi. Claude complète cette page à chaque 
 - **Version 14 : une galaxie et un trou noir plus réalistes**, toujours en mouvement, même sur un appareil lent.
 - **Version 15 : la qualité s'adapte à l'appareil.** Le trou noir est redessiné plus finement. Un appareil à l'aise monte en finesse, un appareil lent affiche une image fixe.
 
+## 26 décembre 2026
+- **Version 16 : un bot plus actif.** Tu trouvais qu'il attendait trop, et tu avais raison sur un point : il a raté la remontée de Bitcoin et d'Ethereum depuis le 23 décembre, et gardait trop longtemps son pari à la baisse sur Bitcoin.
+- **Les éclaireurs** sont de petits paris rapides, faits sans attendre l'accord des 3 tendances. Je note pourquoi je les ouvre, pourquoi je les ferme, et je mise moins quand les derniers du même genre ont perdu.
+- **Solana, BNB et XRP** arrivent, avec de petites mises.
+- **Ce que dit le test, sans l'embellir :** environ 20 trades par mois au lieu de 3 ou 4, +72 % depuis 2023 contre +61 % avant, avec une pire chute de 9,4 % au lieu de 8,6 %. C'est tout près de la limite de 10 %. J'ai choisi ces réglages en voyant déjà les résultats : l'écart ne prouve pas un progrès. 7 trades sur 10 perdent un peu.
+- **L'élève Prudent** garde les anciennes règles. Il dira si trader plus rapporte vraiment.
+
 ## Avec 10 $ par jour
-- Sur un an, tu verses 3 650 $. Dans le cas du milieu, le bot en fait environ 3 810 $. Une fois sur dix, il ne rapporte presque rien. Le pire départ perd 4 %.
+- Sur un an, tu verses 3 650 $. Dans le cas du milieu, le bot en fait environ 3 870 $. Une fois sur dix, il ne rapporte presque rien. Le pire départ perd 1 %.
 - Acheter sans rien faire donne environ 4 330 $ au milieu, mais perd dans 28 % des départs, et jusqu'à 51 %.
 - Au début, c'est surtout la somme versée qui compte, pas les réglages.
 
 ## Le bot ou garder ?
-Dans le test, 10 000 $ deviennent 25 178 $ avec le bot, et 43 227 $ en achetant sans rien faire. C'est sur 9 ans, de fin 2017 à fin 2026.
+Dans le test, 10 000 $ deviennent 33 201 $ avec le bot, et 43 227 $ en achetant sans rien faire. C'est sur 9 ans, de fin 2017 à fin 2026.
 - **Garder a rapporté plus**, mais avec une chute de 88 % : en 2018, 22 910 $ sont devenus 2 869 $ en 11 mois.
 - **Tout dépend du jour de départ.** Depuis début 2024 : bot +40 %, garder −17 %. Depuis début 2019 : bot +143 %, garder +965 %.
 - **Notre réponse : l'élève Mixte.** Il garde 20 % en or, Bitcoin et Ethereum, et confie 80 % au bot. Il fait ses preuves à l'école, en argent fictif.
 - **Le rééquilibrage se fait seulement au besoin**, quand la part gardée sort de la zone 15 % à 25 %. Choisi sur les années avant 2023 : mieux qu'une date fixe tous les 3 mois. Depuis 2023, les deux se valent.
-- **Son test depuis 2023 :** +77 % et 11 % de pire chute, contre +61 % et 8,6 % pour le bot seul. Depuis 2017, sa pire chute atteint 26 %.
+- **Son test depuis 2023 :** +77 % et 11 % de pire chute, contre +61 % et 8,6 % pour le bot seul, avec les règles de la version 8.
 
 ## Ce que j'ai appris
-- **Peu de trades paient tout.** Dans le test, environ 1 trade sur 3 gagne. Les 30 meilleurs, sur 337, rapportent plus que toutes les pertes réunies.
+- **Peu de trades paient tout.** Dans le test, environ 1 trade sur 3 gagne. Quelques gros gagnants remboursent toutes les petites pertes.
 - **La première cause de perte est le faux signal** : la tendance était déjà en train de finir.
 - **Le levier ne crée pas de gain.** À risque égal, il ne change rien. En doublant la mise, la pire chute passe à 14 %.
 - **Réduire la mise après des pertes** baisse le plus souvent les gains, car on rate une partie des gros gagnants.

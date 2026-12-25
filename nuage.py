@@ -4,7 +4,7 @@ import json, os, shutil, sys, time
 from pathlib import Path
 from bot.direct import Bot
 from bot.ecole import ELEVES
-from bot.strategie import SYMS
+from bot.strategie import MARCHES
 from bot import annonces
 RACINE = Path(__file__).resolve().parent
 ACTIONS = ("rien", "tout vendre et pause", "relancer", "or", "tout", "cryptos", "paris à la baisse oui", "paris à la baisse non")
@@ -28,7 +28,7 @@ def passage(etat, action="rien", attente=16, **options):
         time.sleep(attente)
     if not bot.maj: return None
     if bot.actu["risque"] is not None:
-        t = int(bot.h()); bot.pf.actualite({s: bot.risque(s) for s in SYMS}, t); bot.ecole.actualite(bot.risque, t)
+        t = int(bot.h()); bot.pf.actualite({s: bot.risque(s) for s in MARCHES["tout"] if s in bot.pf.prix}, t); bot.ecole.actualite(bot.risque, t)
     if action == "tout vendre et pause": bot.stop()
     elif action == "relancer": bot.reprendre()
     elif action in ("or", "tout", "cryptos"): bot.choisir(action)

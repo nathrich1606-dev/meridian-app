@@ -1,6 +1,6 @@
 # Meridian
 
-Bot de trading sur l'or, Bitcoin et Ethereum, en **argent fictif**, avec les vrais cours et l'actualité mondiale.
+Bot de trading sur l'or, Bitcoin, Ethereum, Solana, BNB et XRP, en **argent fictif**, avec les vrais cours et l'actualité mondiale.
 
 ## Lancer
 1. Installe Python (3.9 ou plus). Sous Windows : cherche « Python 3.13 » dans le Microsoft Store. Sinon : https://www.python.org/downloads/ (si une case « Add python.exe to PATH » apparaît, coche-la).
@@ -21,7 +21,7 @@ Rien d'autre à installer, aucun compte, aucune clé.
 Le bot écrit ses notes dans le dossier `Carnet Obsidian` : un journal par jour, un bilan par semaine et par mois, une fiche par marché, une note par trade avec la cause probable du résultat, et les pages « Leçons », « Comment je décide » et « Histoire de Meridian ». La page « Pour Claude » résume tout : copie-la dans la conversation pour en parler. Dans Obsidian, choisis « Ouvrir un dossier comme coffre » et prends ce dossier. Tu peux écrire sous « Tes notes » dans chaque page : le bot n'y touche jamais. Tu peux aussi les lire dans la page « Carnet » de Meridian. Le bouton « Obsidian » donne le chemin exact.
 
 ## L'interface
-Fais tourner la Terre à la souris ou au doigt, et touche une ville ou un point chaud pour sa fiche. La zone claire est celle où il fait jour en ce moment. Les trois lunes sont l'or, Bitcoin et Ethereum : touche-les pour voir leur analyse. En plein écran, la visite se fait toute seule. Les effets et les sons se règlent dans « Réglages ».
+Fais tourner la Terre à la souris ou au doigt, et touche une ville ou un point chaud pour sa fiche. La zone claire est celle où il fait jour en ce moment. Les lunes sont les marchés du bot : touche-les pour voir leur analyse. En plein écran, la visite se fait toute seule. Les effets et les sons se règlent dans « Réglages ».
 
 ## Mettre à jour
 Quand une nouvelle version existe, un bouton « Mettre à jour » apparaît sur la page, sur l'ordinateur seulement. Meridian télécharge la version publique, vérifie qu'elle démarre, remplace ses fichiers et repart. Si le bouton ne marche pas, double-clique sur `Mettre a jour (Windows).bat`. Tes fichiers personnels ne sont pas touchés, et l'ancienne version est gardée dans `data/avant-maj`.
@@ -45,10 +45,10 @@ Si le dépôt est public, il peut aussi mettre à jour la page Meridian : Settin
 Pour agir sur le bot : onglet Actions, « Meridian », « Run workflow », puis choisis l'action. Le portefeuille fictif est gardé dans la branche `etat` : ne la supprime pas. Ce portefeuille est séparé de celui du PC.
 
 ## Choisir le marché
-Sur la page « Le bot » : or seul, or, Bitcoin et Ethereum (réglage de départ, jusqu'à 3 ordres à la fois), ou cryptos. Si tu changes, une position déjà ouverte reste surveillée jusqu'à sa vente. L'or est suivi par PAX Gold (PAXG), un jeton adossé à une once d'or.
+Sur la page « Le bot » : or seul, or et 5 cryptos (réglage de départ, jusqu'à 6 paris à la fois), ou 5 cryptos. Si tu changes, une position déjà ouverte reste surveillée jusqu'à sa vente. L'or est suivi par PAX Gold (PAXG), un jeton adossé à une once d'or.
 
 ## L'école
-Douze élèves tradent en même temps que le bot principal, chacun avec 10 000 $ fictifs et sa stratégie, jusqu'à 10 marchés à la fois. L'un utilise un levier, un autre ajoute Solana, un autre ne parie qu'à la hausse. Ils tournent tant que Meridian est lancé. Aucun n'est promu tout seul. `python3 outils/entrainement.py` refait tout l'entraînement sur le passé (il télécharge les données la première fois).
+Treize élèves tradent en même temps que le bot principal, chacun avec 10 000 $ fictifs et sa stratégie, jusqu'à 10 marchés à la fois. L'un utilise un levier, un autre mise plus sur Solana, un autre garde les règles prudentes d'avant, un autre ne parie qu'à la hausse. Ils tournent tant que Meridian est lancé. Aucun n'est promu tout seul. `python3 outils/entrainement.py` refait tout l'entraînement sur le passé (il télécharge les données la première fois).
 
 ## De petites sommes, et le feu vert
 Sur la page « Le bot », le simulateur rejoue un versement chaque jour, à partir de chaque mois depuis 2018, frais et montant minimum compris. `python3 outils/reel.py` refait le calcul. Le feu passe au vert quand 6 conditions sont remplies en direct, dont un résultat aussi bon que prévu par le test. Il conseille seulement : le programme ne peut passer aucun ordre réel.
@@ -62,17 +62,19 @@ Le bot lit toutes les 6 heures le dollar, le taux américain à 2 ans, le taux r
 ## Idées testées et rejetées
 - Éviter les paris contre le dollar, les taux ou l'humeur du marché : la meilleure règle avant 2023 (taux à 2 ans) passait de +56 % à +66 %, mais depuis 2023 elle donne +48 % contre +61 %. `python3 outils/test_economie.py` refait ce test avec les données officielles.
 - Décider avec les supports, les résistances, les cassures, les canaux ou les figures de bougies : moins de gain que le bot actuel dans les 6 cas. `python3 outils/test_graphique.py` refait ce test.
-- Réduire la mise quand des paris semblables ont perdu : moins de gain dans presque tous les réglages, avant et après 2023. À l'école : Mémoire. `python3 outils/test_memoire.py` refait ce test.
+- Réduire la mise des paris principaux quand des paris semblables ont perdu : moins de gain dans presque tous les réglages, avant et après 2023. À l'école : Mémoire. `python3 outils/test_memoire.py` refait ce test.
 - Miser plus quand le marché est calme : plus de gain, mais la pire chute dépasse 10 %. À l'école : Calme.
 - Levier dans le bot principal : à risque égal, il ne change rien, car les mises n'atteignent jamais le plafond. Avec des mises plus fortes quand la tendance est installée, le résultat baisse et la pire chute dépasse 10 %. `python3 outils/test_baisse.py` refait ce test.
-- Solana, Link, BNB, XRP, Avax ou Doge dans le bot principal : plus de gain, mais des pires chutes de 9 à 17 %. Solana est à l'école.
+- Ajouter des cryptos avec des mises entières : plus de gain, mais des pires chutes de 9 à 31 %. Solana, BNB et XRP sont donc dans le bot avec un cinquième de la mise. Avec 7 cryptos en plus, la pire chute dépasse 10 % même avec de petites mises.
 - Ne pas acheter (ou acheter moitié moins) dans les 24 h avant une décision de la Fed : l'or bouge bien plus ces jours-là, mais la règle ne fait pas mieux que des dates tirées au hasard. Le calendrier sert donc seulement d'information. `python3 outils/test_calendrier.py` refait ce test. Les dates sont dans `bot/calendrier.py`, à compléter chaque année.
 - Ajouter l'euro/dollar : -9,5 % seul avant 2023 et autant après, et il fait baisser le résultat des trois autres.
 - Ajouter l'argent métal et les indices boursiers (jetons SLVx, SPYx, QQQx) : 10 à 16 mois d'historique seulement en décembre 2026, trop peu pour juger.
 - Décider toutes les heures au lieu de toutes les 4 heures. Avec les mêmes durées de tendance : +10 % puis +67 % (contre +12 % puis +61 %, 2021-22 puis 2023-26), pire chute 8 % au lieu de 6,5 %. Avec des tendances 4 fois plus courtes : 8 fois plus de frais et 17 % de pire chute. Pas d'avantage régulier.
 
 ## Les règles
-- Paris à la baisse : si le cours est sous ses 3 moyennes et que celles-ci sont dans l'ordre d'une baisse, il parie sur la baisse avec une demi-mise (0,5 % de risque). Il ferme le pari dès que 2 tendances sur 3 remontent. Le stop descend avec le cours. Un bouton sur la page « Le bot » coupe ces paris. Coût d'emprunt compté : 0,01 % toutes les 8 h.
+- Paris à la baisse : si le cours est sous ses 3 moyennes et que celles-ci sont dans l'ordre d'une baisse, il parie sur la baisse avec une demi-mise (0,5 % de risque). Il ferme le pari dès que le cours repasse au-dessus d'une des 3 moyennes. Le stop descend avec le cours. Un bouton sur la page « Le bot » coupe ces paris. Coût d'emprunt compté : 0,01 % toutes les 8 h.
+- Éclaireurs : quand les 3 tendances ne sont pas d'accord, le bot fait un petit pari (0,4 % de risque au plus) si le cours s'écarte nettement de sa moyenne de 4 jours. Stop proche, sortie dès que le mouvement se retourne, 12 heures de repos après un stop. Il relit ses 12 derniers éclaireurs du même genre et divise la mise par deux s'ils ont perdu.
+- Solana, BNB et XRP : mêmes règles, avec un cinquième de la mise. Avec les 6 marchés ouverts en même temps, la perte prévue reste sous 3,6 % du capital.
 - Une décision toutes les 4 heures. Il achète si le cours est au-dessus de ses moyennes de 20, 50 et 100 jours, et vend s'il n'est plus au-dessus que d'une seule.
 - Chaque trade vise à risquer au plus 1 % du capital. Un stop suit la hausse. Un saut brutal du cours peut faire perdre plus.
 - À -10 % depuis le plus haut : tout est vendu, le bot attend ta décision.
@@ -86,6 +88,7 @@ Le bot lit toutes les 6 heures le dollar, le taux américain à 2 ans, le taux r
 
 ## Vérifier
 - `python3 outils/recherche.py` compare des variantes sur 2017-2022, et `--verdict 1 7` les juge sur 2023-2026. Ajoute `--or` pour l'or (choix sur 2020-2023, verdict avec `--or --verdict 4 7`).
+- `python3 outils/test_eclaireurs.py` refait le test des éclaireurs et des cryptos ajoutées. Le réglage choisi n'est pas le meilleur d'avant 2023 : celui-là a mal tenu ensuite (+42 %, 11 % de pire chute). Nous avons donc choisi en regardant les deux périodes, et seulement 6 réglages sur 100 font mieux que les anciennes règles depuis 2023. La vraie preuve sera le direct.
 - `python3 outils/autres_cryptos.py` applique les mêmes règles à 8 autres cryptos.
 - `python3 -m unittest tests.test_bot` lance les tests.
 - `python3 -m bot.historique` recalcule le test historique.

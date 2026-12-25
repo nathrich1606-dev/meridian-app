@@ -1,7 +1,7 @@
 """Test sur les vrais cours passés, frais compris, comparé à « acheter et garder »."""
 import csv, gzip, json, math, datetime as dt
 from pathlib import Path
-from .strategie import MARCHES, NORMAL, PRINCIPAL, SYMS, BARRE, FRAIS, GLISSE, ATR_N, Indicateurs, Portefeuille
+from .strategie import MARCHES, NORMAL, PRINCIPAL, SANS_BAISSE, SYMS, BARRE, FRAIS, GLISSE, ATR_N, Indicateurs, Portefeuille
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 PAUSE_ARRET = 30 * 86400  # après un arrêt complet, on suppose que l'utilisateur relance au bout de 30 jours
@@ -37,7 +37,7 @@ def simule(depuis=None, trace=None, jusqua=None, donnees=None, syms=SYMS, regles
             if s not in pf.pos: pf.prix[s] = c
         if (depuis and t < depuis) or not any(i.pret for i in ind.values()): continue
         if qh is None:       # le témoin achète à parts égales tout ce qui existe au départ
-            dispo = [s for s in syms if ind[s].pret]; qh = {s: pf.depart / len(dispo) / (ind[s].c[-1] * (1 + GLISSE) * (1 + FRAIS)) for s in dispo}
+            dispo = [s for s in syms if ind[s].pret]; dispo = [s for s in dispo if s in SYMS] or dispo; qh = {s: pf.depart / len(dispo) / (ind[s].c[-1] * (1 + GLISSE) * (1 + FRAIS)) for s in dispo}
         elif depot and t % 86400 == 0:          # un versement n'est pas un gain : le plus haut monte dans la même proportion
             v = pf.valeur(); pf.cash += depot; pf.sommet *= (v + depot) / v
             for s in qh: qh[s] += depot / len(qh) / (ind[s].c[-1] * (1 + GLISSE) * (1 + FRAIS))
@@ -79,8 +79,8 @@ def replay(SYMS, jours=240):
     def trace(t, pf, ind, dec, h):
         frames.append(dict(t=t, v=round(pf.valeur(), 2), h=round(h, 2), cash=round(pf.cash, 2), etat=pf.etat, sommet=round(pf.sommet, 2),
             n=len(pf.ordres), nt=len(pf.trades),
-            m={s: dict(p=ind[s].c[-1], ma=[round(x, 2) for x in ind[s].moyennes], sc=ind[s].score, h=list(ind[s].hausse), a=dec[s][0], r=dec[s][1],
-                       pos=dict(pf.pos[s]) if s in pf.pos else None) for s in SYMS}))
+            m={s: dict(p=ind[s].c[-1], ma=[round(x, 2 if x > 10 else 4) for x in ind[s].moyennes], sc=ind[s].score, h=list(ind[s].hausse), a=dec[s][0], r=dec[s][1],
+                       pos={k: v for k, v in pf.pos[s].items() if k in ('qte', 'cout', 'entree', 'stop', 't')} if s in pf.pos else None) for s in SYMS}))
     pf, *_ = simule(fin - jours * 86400, trace, syms=SYMS, regles=PRINCIPAL)
     return dict(frames=frames, ordres=pf.ordres, trades=pf.trades)
 
@@ -88,9 +88,9 @@ def main():
     r = {k: rapport(s) for k, s in MARCHES.items()}
     commun = r["or"]["debut"]       # même période pour comparer honnêtement
     r["commun"] = dict(debut=commun, **{k: {c: rapport(s, commun)[c] for c in ("bot", "garder", "trades")} for k, s in MARCHES.items()})
-    r["commun"]["hausse"] = {k: rapport(s, commun, NORMAL)["bot"] for k, s in MARCHES.items()}
+    r["commun"]["hausse"] = {k: rapport(s, commun, SANS_BAISSE)["bot"] for k, s in MARCHES.items()}
     (DATA / "rapport.json").write_text(json.dumps(r))
-    t = simule(syms=SYMS, regles=PRINCIPAL)[0].trades      # la mémoire de départ, tous les trades du passé
+    t = simule(syms=MARCHES["tout"], regles=PRINCIPAL)[0].trades      # la mémoire de départ, tous les trades du passé
     (DATA / "memoire.json").write_text(json.dumps([dict(sym=x["sym"], qte=1 if x["qte"] > 0 else -1, t1=x["t1"], gain=round(x["gain"], 2), raison=x["raison"], ctx=x["ctx"], **{k: round(x[k], 3) for k in ("r", "mieux", "creux")}) for x in t], separators=(",", ":")))
     for k, s in MARCHES.items(): (DATA / f"replay-{k}.json").write_text(json.dumps(replay(s), separators=(",", ":")))
     print(json.dumps(r["commun"], indent=1)); print({k: (r[k]["bot"], r[k]["trades"], r[k]["gagnants"]) for k in MARCHES})

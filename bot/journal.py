@@ -78,12 +78,13 @@ def page_semaine(bot, w, jours, titre, debut, fin):
 
 def page_marche(bot, s, vieux, titre):
     v, p = bot.vues[s], bot.pf.pos.get(s); prix = v["serie"][-1][1]; dec = [x for x in bot.journal if x["sym"] == s]
-    L = [f"# {nom(s)}", "", "[[Accueil]] · [[Comment je décide]]", "", "## Mon avis", f"**{v['a'].capitalize()}.** {v['r']}", "", "## Les 3 tendances", f"Cours à la dernière décision : {usd(prix)}.", "", "| Tendance | Niveau | Avis |", "|---|---|---|"]
+    L = [f"# {nom(s)}", "", "[[Accueil]] · [[Comment je décide]]", "", "## Mon avis", f"**{v['a'].capitalize()}.** {v['r']}", "", "## Ce que j'attends", *([f"- {a} {usd(p)}." if a.endswith(("sous", "de")) else f"- {a} : {usd(p)}." for a, p in v.get("plan", [])] or ["Rien de précis pour l'instant."]), "", "## Les 3 tendances", f"Cours à la dernière décision : {usd(prix)}.", "", "| Tendance | Niveau | Avis |", "|---|---|---|"]
     L += [f"| {n} jours | {usd(m)} | {'hausse' if h else 'baisse'} |" for n, m, h in zip((20, 50, 100), v["ma"], v["h"])]
     L += ["", "## Mon pari", f"[[{titre(s, p, p['t'])}]], stop à {usd(p['stop'])}." if p else "Aucun en ce moment.", "", "## Ce que dit ma mémoire", "Les 40 derniers paris de chaque sorte, en « fois le risque ».", "", "| Situation | Paris | Gagnés | Moyenne |", "|---|---|---|---|"]
-    for h in (True, False):
-        for a in (False, True):
-            if r := memoire.relire([*vieux, *bot.pf.trades], (s, h, a)): L.append(f"| {'Hausse' if h else 'Baisse'}, marché {'agité' if a else 'calme'} | {r['n']} | {r['g']} | {memoire.nb(r['moy'])} |")
+    for e in (False, True):
+        for h in (True, False):
+            for a in (False, True):
+                if r := memoire.relire([*vieux, *bot.pf.trades], (s, h, a, e)): L.append(f"| {('Éclaireur, ' if e else '') + ('hausse' if h else 'baisse')}, marché {'agité' if a else 'calme'} | {r['n']} | {r['g']} | {memoire.nb(r['moy'])} |")
     ch = [y for x, y in zip([{}] + dec, dec) if x.get("action") != y["action"]][-15:]
     return "\n".join(L + ["", "## Mes derniers changements d'avis", *[f"- {date(x['t']):%d/%m/%Y à %Hh} : {x['action'].lower()}. {x['raison']}" for x in ch[::-1]]]) + "\n"
 

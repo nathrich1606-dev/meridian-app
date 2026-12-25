@@ -25,7 +25,7 @@ def get(url):
 
 def main():
     today = dt.date.today()
-    for sym in ("PAXGUSDT", "BTCUSDT", "ETHUSDT"):
+    for sym in ("PAXGUSDT", "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"):
         urls, y, m = [], 2017, 8
         while (y, m) < (today.year, today.month):
             urls.append(f"{BASE}/monthly/klines/{sym}/4h/{sym}-4h-{y}-{m:02}.zip")

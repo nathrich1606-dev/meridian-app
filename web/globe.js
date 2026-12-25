@@ -1,5 +1,5 @@
 /* La Terre de Meridian. On la fait tourner au doigt ou à la souris. Le jour et la nuit sont ceux du moment.
-   Les trois lunes sont les marchés du bot, les traits relient les bourses, une onde part à chaque ordre. */
+   Les lunes sont les marchés du bot, les traits relient les bourses, une onde part à chaque ordre. */
 const Globe=(()=>{
 const cv=document.getElementById('globe'),cx=cv.getContext('2d'),r=Math.PI/180,fx=()=>document.documentElement.classList.contains('fx');
 let W=0,H=0,X=0,Y=0,R=1,rot=-20,ti=18,vx=.006,vt=0,cible=null,repos=0,visible=true,dernier=0,lent=0,saute=false,sale=true,naissance=0,terre=[],pts=[],lunes=[],villes=[],zones=[],ondes=[],eclats=[],souris=null,prise=null,choisi=null,clic=()=>{};
@@ -13,13 +13,13 @@ function taille(){const w=cv.clientWidth,h=cv.clientHeight,D=Math.min(w>900?1.5:
 const arc=(a,b)=>{const w=Math.acos(Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2]))),s=Math.sin(w)||1,L=[];for(let i=0;i<=36;i++){const t=i/36,p=Math.sin((1-t)*w)/s,q=Math.sin(t*w)/s,h=1+Math.sin(Math.PI*t)*Math.min(.3,w*.16);L.push([h*(p*a[0]+q*b[0]),h*(p*a[1]+q*b[1]),h*(p*a[2]+q*b[2])])}return L};
 let arcs=[];
 const cache=p=>p[2]<0&&Math.hypot(p[0],p[1])<1;
-function lune(l,i,ts){const a=ts/(15e3+i*6e3)*(i%2?-1:1)+i*2.1+.6,ro=1.2+i*.1,inc=(24+i*17)*r,rl=[-.38,.3,-.05][i%3],x=Math.cos(a)*ro,z=Math.sin(a)*ro*Math.cos(inc),y=Math.sin(a)*ro*Math.sin(inc);return[x*Math.cos(rl)-y*Math.sin(rl),x*Math.sin(rl)+y*Math.cos(rl),z]}
+function lune(l,i,ts){const a=ts/(15e3+i*6e3)*(i%2?-1:1)+i*2.1+.6,ro=1.2+i%3*.1+(i>2?.05:0),inc=(24+i*17)*r,rl=[-.38,.3,-.05][i%3],x=Math.cos(a)*ro,z=Math.sin(a)*ro*Math.cos(inc),y=Math.sin(a)*ro*Math.sin(inc);return[x*Math.cos(rl)-y*Math.sin(rl),x*Math.sin(rl)+y*Math.cos(rl),z]}
 function orbite(l,i,devant){cx.strokeStyle=COUL.or+(devant?'50':'22');cx.lineWidth=1;cx.beginPath();let up=false;for(let k=0;k<=90;k++){const p=lune(l,i,k/90*2*Math.PI*(15e3+i*6e3));if((p[2]>=0)!=devant||cache(p)){up=false;continue}const q=pix(p);up?cx.lineTo(...q):cx.moveTo(...q);up=true}cx.stroke()}
 function etiquette(t,x,y,co,gras){cx.font=`${gras?700:600} ${gras?15:14}px "${POLICES[STYLE.police].f}",system-ui`;const m=cx.measureText(t).width+18;if(x+m+14>W)x-=m+26;cx.fillStyle=COUL.bg+'e0';cx.beginPath();cx.roundRect(x+11,y-13,m,26,STYLE.coins=='droit'?0:8);cx.fill();if(gras){cx.strokeStyle=co+'88';cx.lineWidth=1;cx.stroke()}cx.fillStyle=COUL.ink;cx.fillText(t,x+20,y+5);return[x+11,m]}
-function dessineLunes(ts,devant){lunes.forEach((l,i)=>{if(fx()||devant)orbite(l,i,devant);const p=lune(l,i,ts);if((p[2]>=0)!=devant||cache(p))return;const[x,y]=pix(p),k=(devant?1:.7)*Math.max(6,R*.036)*(l.flash&&ts-l.flash<1500?1+.8*(1-(ts-l.flash)/1500):1);
+function dessineLunes(ts,devant){const deja=[];lunes.forEach((l,i)=>{if(fx()||devant)orbite(l,i,devant);const p=lune(l,i,ts);if((p[2]>=0)!=devant||cache(p))return;const[x,y]=pix(p),k=(devant?1:.7)*Math.max(6,R*.036)*(l.flash&&ts-l.flash<1500?1+.8*(1-(ts-l.flash)/1500):1);
  if(fx())for(let j=14;j>0;j--){const q=lune(l,i,ts-j*70*(i%2?-1:1)*(i%2?-1:1));if(cache(q))continue;const[a,b]=pix(q);cx.globalAlpha=(1-j/15)*.35;cx.fillStyle=l.co;cx.beginPath();cx.arc(a,b,k*(1-j/22),0,7);cx.fill()}cx.globalAlpha=1;
  const g=cx.createRadialGradient(x-k*.4,y-k*.5,k*.1,x,y,k);g.addColorStop(0,mix(l.co,'#ffffff',.65));g.addColorStop(.55,l.co);g.addColorStop(1,mix(l.co,COUL.bg,.6));cx.fillStyle=g;cx.beginPath();cx.arc(x,y,k,0,7);cx.fill();
- if(devant){const[a,m]=etiquette(l.n,x+k-4,y,l.co,true);zones.push({x,y,k:24,o:l},{x:a+m/2,y,k:16,w:m/2,o:l})}})}
+ if(devant){cx.font=`700 15px "${POLICES[STYLE.police].f}",system-ui`;const w=cx.measureText(l.n).width+40,x0=x+w>W?x-w:x;if(deja.some(z=>Math.abs(z[1]-y)<28&&x0<z[0]+z[2]&&z[0]<x0+w)){zones.push({x,y,k:24,o:l});return}deja.push([x0,y,w]);const[a,m]=etiquette(l.n,x+k-4,y,l.co,true);zones.push({x,y,k:24,o:l},{x:a+m/2,y,k:16,w:m/2,o:l})}})}
 function dessin(ts){
  taille();if(!W||!H)return;const f=fx(),nu=lum(COUL.bg)>.4;cx.clearRect(0,0,W,H);zones=[];cr=Math.cos(rot*r);sr=Math.sin(rot*r);ct=Math.cos(ti*r);st=Math.sin(ti*r);
  const S=tourne(soleil()),nait=f?Math.min(1,(ts-naissance)/2200):1,px=f&&souris?(souris[0]-W/2)/W:0,py=f&&souris?(souris[1]-H/2)/H:0;
