@@ -84,7 +84,7 @@ class Eclaireurs(unittest.TestCase):
         self.assertEqual(i.elan(24, 3), 1); self.assertNotIn(i.score, (0, 3))
         pf = Portefeuille(); self.assertEqual(pf.decide("BTCUSDT", i, 1000, regles=PRUDENT)[0], "ATTENDRE"); self.assertFalse(pf.pos)
         pf = Portefeuille(); act, dit = pf.decide("BTCUSDT", i, 1000, regles=PRINCIPAL); x = pf.pos["BTCUSDT"]; self.assertEqual(act, "ACHETER"); self.assertIn("Éclaireur", dit); self.assertTrue(x["ctx"]["ecl"])
-        self.assertAlmostEqual(pf.risque_ouvert(), .004, delta=.0006); self.assertEqual(len(pf.plan("BTCUSDT", i, PRINCIPAL)), 2)
+        self.assertAlmostEqual(pf.risque_ouvert(), .008, delta=.0012); self.assertEqual(len(pf.plan("BTCUSDT", i, PRINCIPAL)), 2)
         alt = Portefeuille(); alt.decide("SOLUSDT", i, 1000, regles=PRINCIPAL); self.assertAlmostEqual(alt.pos["SOLUSDT"]["cout"] / x["cout"], .2, places=2)
         perdus = [dict(sym="BTCUSDT", qte=1, r=-1, ctx=dict(agite=1, ecl=True))] * 12; q = Portefeuille(); _, dit = q.decide("BTCUSDT", i, 1000, regles=PRINCIPAL, souvenirs=perdus)
         self.assertAlmostEqual(q.pos["BTCUSDT"]["cout"] / x["cout"], .5, places=2); self.assertIn("je mise moins", dit); self.assertEqual(memoire.lecon(perdus, "BTCUSDT", False, 12, 1, .5), (1.0, ""))
@@ -112,9 +112,21 @@ class Direct(unittest.TestCase):
     def test_cycle_sauvegarde_et_pas_de_doublon(self):
         self.cycle(self.bot); self.assertEqual(len(self.bot.pf.ordres), 3); json.dumps(self.bot.etat())
         b2 = self.nouveau(); self.assertEqual(b2.pf, self.bot.pf); self.cycle(b2); self.assertEqual(len(b2.pf.ordres), 3)
+    def test_mises(self):
+        from bot.strategie import NORMALE
+        b = self.bot; self.assertEqual((b.doubles, b.pf.arret, b.regles.risque), (True, .2, .02)); self.assertTrue(b.doubler(False)); self.assertEqual((b.pf.arret, b.regles), (.1, NORMALE)); b2 = self.nouveau(); self.assertEqual((b2.doubles, b2.pf.arret), (False, .1))
+        b.doubler(True); b.pf.sommet = b.pf.valeur() / .85; self.assertFalse(b.doubler(False)); self.assertEqual((b.doubles, b.pf.arret), (True, .2))       # déjà à -15 % : refusé, rien n'est fermé
+        self.cycle(b); self.assertEqual(b.pf.etat, "actif"); b.pf.sommet = b.pf.valeur() / .79; b.lire_prix(); self.assertEqual(b.pf.etat, "arret"); self.assertIn("-20 %", b.pf.trades[-1]["raison"])
+        d = json.loads(self.f.read_text()); d.pop("doubles", None); d["pf"].pop("arret"); self.f.write_text(json.dumps(d)); self.assertEqual(self.nouveau().pf.arret, .2)            # ancienne sauvegarde
+    def test_veille(self):
+        b = self.bot; b.veille.passe(); self.assertEqual(b.veille.marches, {}); self.cycle(b); n = len(b.pf.ordres); b.veille.passe(); self.assertEqual(set(b.veille.marches), set(SYMS)); self.assertEqual(len(b.pf.ordres), n)
+        json.dumps(b.etat()); self.assertIn("Mon pari", [x[0] for x in b.veille.marches["BTCUSDT"]["lignes"]]); v = b.vues["BTCUSDT"]; b.pf.pos.pop("BTCUSDT"); c = b.pf.prix["BTCUSDT"]; fin = self.t // BARRE * BARRE + BARRE
+        v.update(pari=False, plan=[("Je parie à la hausse si une bougie de 4 h finit au-dessus de", c - 1)]); b.veille.passe(); b.veille.passe(); d = b.veille.d; self.assertEqual(len([x for x in d["fil"] if "dépassé" in x["texte"]]), 1); self.assertEqual(d["attente"]["BTCUSDT"]["fin"], fin)
+        self.t = fin + 60; b.maj = self.t; v["plan"] = []; v["serie"].append([fin, c - 5, None]); b.veille.passe(); self.assertEqual(d["bilan"], [0, 1]); self.assertTrue(any("faux départ" in x["texte"] for x in d["fil"])); self.assertEqual(self.nouveau().veille.d["bilan"], [0, 1])
+        self.t += 600; k = d["tours"]; b.veille.passe(); self.assertEqual(d["tours"], k)                # cours trop vieux : il se tait
     def test_cryptos_ajoutees(self):
         from bot.strategie import AJOUTS
-        self.m.prix_ajouts = lambda: {s: self.m.p for s in AJOUTS}; self.cycle(self.bot); self.assertEqual(set(self.bot.pf.pos), set(SYMS + AJOUTS)); json.dumps(self.bot.etat())
+        self.bot.doubler(False); self.m.prix_ajouts = lambda: {s: self.m.p for s in AJOUTS}; self.cycle(self.bot); self.assertEqual(set(self.bot.pf.pos), set(SYMS + AJOUTS)); json.dumps(self.bot.etat())
         self.assertLessEqual(self.bot.pf.risque_ouvert(), .037); self.assertEqual(set(self.bot.ref), set(SYMS)); self.assertFalse(self.bot._bougie_due())
         def panne(): raise OSError
         self.m.prix_ajouts = panne; self.t += 15; self.assertTrue(self.bot.lire_prix()); self.assertEqual(len(self.bot.pf.pos), 6)            # une panne ne ferme rien
@@ -360,11 +372,11 @@ class Direct(unittest.TestCase):
     def test_pari_a_la_baisse(self):
         self.marche_baisse(); self.cycle(self.bot); pf = self.bot.pf; self.assertEqual({o["sens"] for o in pf.ordres}, {"baisse"}); self.assertEqual(len(pf.pos), 3)
         for s, p in pf.pos.items(): self.assertLess(p["qte"], 0); self.assertGreater(p["stop"], 130)
-        self.assertLessEqual(pf.risque_ouvert(), .0151); v = pf.valeur(); self.assertAlmostEqual(v, 10000, delta=20)
+        self.assertLessEqual(pf.risque_ouvert(), .0301); v = pf.valeur(); self.assertAlmostEqual(v, 10000, delta=40)
         json.dumps(self.bot.etat()); b2 = self.nouveau(); self.assertEqual(b2.pf, pf)
         self.t += 15; self.m.p = 126.0; self.bot.lire_prix(); self.assertGreater(pf.valeur(), v)                       # le cours baisse : on gagne
         self.t += 15; self.m.p = 135.0; self.bot.lire_prix(); self.t += 15; self.m.p = 141.0; self.bot.lire_prix()       # il remonte : le stop limite la perte
-        self.assertFalse(pf.pos); self.assertTrue(all(x["gain"] < 0 and x["pct"] < 0 for x in pf.trades)); self.assertGreater(pf.valeur(), 9700)
+        self.assertFalse(pf.pos); self.assertTrue(all(x["gain"] < 0 and x["pct"] < 0 for x in pf.trades)); self.assertGreater(pf.valeur(), 9400)
         self.assertAlmostEqual(pf.cash, 10000 + sum(x["gain"] for x in pf.trades), 6)
     def test_baisse_coupee_et_crise(self):
         self.marche_baisse(); self.bot.parier_baisse(False); self.cycle(self.bot); self.assertFalse(self.bot.pf.pos); self.assertFalse(self.nouveau().baisse)
@@ -441,7 +453,7 @@ class Direct(unittest.TestCase):
         from bot import feuvert as F
         b = self.bot; self.assertEqual(F.feu(b)["couleur"], "orange"); self.cycle(b); json.dumps(F.feu(b)); self.assertEqual(F.feu(b)["couleur"], "orange")
         b.actif_s = 200 * 86400; b.debut = b.vu - 200 * 86400; b.absences = []; b.pire = .05; b.pf.pos = {}; b.pf.trades = [dict(partiel=False)] * 30
-        for v, pire, mots, c in ((10800, .05, "vert", 1), (10100, .11, "rouge", 1), (9500, .06, "rouge", 1), (9900, .05, "orange", 1)):
+        for v, pire, mots, c in ((10800, .05, "vert", 1), (10100, .21, "rouge", 1), (9500, .06, "rouge", 1), (9900, .05, "orange", 1)):
             b.pf.cash, b.pire = v, pire; self.assertEqual(F.feu(b)["couleur"], mots, v)
         b.pf.cash, b.pire = 10800, .05; b.absences = [[b.vu - 5 * 86400, b.vu]]; self.assertEqual(F.feu(b)["couleur"], "orange"); b.absences = []; b.marches = "or"; self.assertEqual(F.feu(b)["couleur"], "vert")
         self.assertIsNone(F.attendu(3)); self.assertLess(F.attendu(45)[0], F.attendu(45)[1]); self.assertEqual(F.attendu(9999), tuple(F.FOURCHETTE[-1][1:]))

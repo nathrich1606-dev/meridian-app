@@ -1,10 +1,10 @@
-"""L'école : treize élèves s'entraînent en même temps, chacun avec 10 000 $ fictifs et sa stratégie, sur les vrais cours.
+"""L'école : quatorze élèves s'entraînent en même temps, chacun avec 10 000 $ fictifs et sa stratégie, sur les vrais cours.
 Ils ne touchent jamais au portefeuille principal, et aucun n'est promu automatiquement : un bon début ne prouve rien."""
 import json, math, os, threading
 from dataclasses import replace
 from pathlib import Path
 from . import memoire, mixte
-from .strategie import BARRE, MARCHES, OR, PRINCIPAL, PRUDENT, SANS_BAISSE, SYMS, Indicateurs, Portefeuille, Regles
+from .strategie import BARRE, MARCHES, NORMALE, OR, PRUDENT, SYMS, Indicateurs, Portefeuille, Regles
 
 PLUS = tuple(c + "USDT" for c in ("XRP", "BNB", "LTC", "ADA", "XLM", "TRX", "SOL"))
 TOUS, TOUT = SYMS + PLUS, MARCHES["tout"]
@@ -12,13 +12,14 @@ PAUSE_ARRET = 30 * 86400
 SAUT = 0.08
 PART = {"mixte": 0.2}         # part du capital gardée sans y toucher, à parts égales entre l'or, Bitcoin et Ethereum
 ELEVES = {
+    "normal":    ("Mises normales", "Le bot principal avec des mises deux fois plus petites et l'arrêt complet à 10 %. Il montre ce que coûtent et rapportent les mises doublées", TOUT, NORMALE),
     "prudent":   ("Prudent", "Le bot principal d'avant la version 16 : peu de trades, aucun éclaireur. Or, Bitcoin et Ethereum seulement. Il sert à vérifier si trader plus rapporte vraiment", SYMS, PRUDENT),
-    "mixte":     ("Mixte", "20 % gardés en or, Bitcoin et Ethereum sans y toucher, 80 % gérés comme le bot principal. Rééquilibré seulement quand il y a besoin", TOUT, PRINCIPAL),
-    "memoire":   ("Mémoire", "Comme le bot principal, mais relit ses trades passés et divise la mise par deux quand les paris semblables ont perdu", TOUT, replace(PRINCIPAL, memoire=True)),
-    "calme":     ("Calme", "Comme le bot principal, mais mise 1,5 fois plus quand le marché est calme et 0,75 fois quand il est agité", TOUT, replace(PRINCIPAL, calme=1.5, agite=0.75)),
-    "haussier":  ("Haussier", "Comme le bot principal, mais ne parie jamais à la baisse", TOUT, SANS_BAISSE),
-    "levier":    ("Levier", "Hausse et baisse, mise doublée quand la tendance est installée, positions jusqu'à 3 fois le capital", SYMS, replace(PRINCIPAL, levier=3.0, alloc=1.5, conviction=2.0)),
-    "solana":    ("Solana", "Comme le bot principal, mais Solana est la seule crypto ajoutée, avec une mise entière", SYMS + ("SOLUSDT",), replace(PRINCIPAL, mise_plus=1.0)),
+    "mixte":     ("Mixte", "20 % gardés en or, Bitcoin et Ethereum sans y toucher, 80 % gérés comme l'élève Mises normales. Rééquilibré seulement quand il y a besoin", TOUT, NORMALE),
+    "memoire":   ("Mémoire", "Comme Mises normales, mais relit ses trades passés et divise la mise par deux quand les paris semblables ont perdu", TOUT, replace(NORMALE, memoire=True)),
+    "calme":     ("Calme", "Comme Mises normales, mais mise 1,5 fois plus quand le marché est calme et 0,75 fois quand il est agité", TOUT, replace(NORMALE, calme=1.5, agite=0.75)),
+    "haussier":  ("Haussier", "Comme Mises normales, mais ne parie jamais à la baisse", TOUT, replace(NORMALE, baisse=0.0, ecl_baisse=False)),
+    "levier":    ("Levier", "Hausse et baisse, mise doublée quand la tendance est installée, positions jusqu'à 3 fois le capital", SYMS, replace(NORMALE, levier=3.0, alloc=1.5, conviction=2.0)),
+    "solana":    ("Solana", "Comme Mises normales, mais Solana est la seule crypto ajoutée, avec une mise entière", SYMS + ("SOLUSDT",), replace(NORMALE, mise_plus=1.0)),
     "large":     ("Large", "10 marchés à la fois, petites mises : 0,25 % risqué par ordre, 2 % au total", TOUS, Regles(risque=0.0025, risque_total=0.02)),
     "audacieux": ("Audacieux", "10 marchés à la fois, grosses mises : 1 % par ordre, 4 % au total", TOUS, Regles(risque_total=0.04)),
     "rapide":    ("Rapide", "Or, Bitcoin, Ethereum, avec des tendances plus courtes (15, 40 et 80 jours)", SYMS, Regles(moyennes=(90, 240, 480))),
@@ -66,6 +67,7 @@ class Ecole:
                 d = json.loads(self.f.read_text()); e = {k: Eleve(d["eleves"].get(k), PART.get(k, 0)) for k in ELEVES}
                 self.debut, self.eleves = d["debut"], e
             except (ValueError, KeyError, TypeError, AttributeError): os.replace(self.f, self.f.with_name("abime-" + self.f.name))
+        for k, e in self.eleves.items(): e.pf.arret = ELEVES[k][3].arret
 
     def sauve(self, t):
         tmp = self.f.with_suffix(".tmp"); tmp.write_text(json.dumps(dict(debut=self.debut, eleves={k: e.to_dict() for k, e in self.eleves.items()})))

@@ -78,6 +78,8 @@ def lecons(pf, vieux):
     L += ["## Ce que j'ai testé", "- **Réduire la mise après des erreurs semblables :** testé sur 2017-2026, ça baisse le plus souvent un peu les gains. Quelques gros gagnants paient toutes les petites pertes : en réduisant la mise après des pertes, on en rate une partie. L'élève Mémoire continue l'essai en direct.",
           "- **Miser plus quand le marché est calme :** ça rapporte plus, mais la pire chute dépasse 10 %. L'élève Calme fait l'essai.",
           "- **Trader plus, avec des éclaireurs et 3 cryptos de plus :** environ 20 trades par mois au lieu de 3 ou 4. Dans le test : +72 % depuis 2023 contre +61 %, avec une pire chute de 9,4 % contre 8,6 %. Les réglages ont été choisis en voyant ces résultats, donc ce n'est pas une preuve. C'est surtout un moyen d'apprendre plus vite en direct, et l'élève Prudent garde les anciennes règles pour comparer.",
+          "- **Pourquoi garder gagne parfois plus :** je n'investissais que 21 % du capital en moyenne. Avec les mises doublées : +124 % depuis 2023, contre +98 % en gardant, avec une pire chute de 18 % au lieu de 59 %. Les réglages ont été choisis en connaissant ce passé.",
+          "- **Ouvrir sans attendre la fin de la bougie :** +18 % au lieu de +124 % depuis 2023. Beaucoup de seuils franchis trop tôt sont de faux départs.",
           "- **Levier, stop serré :** chacun a son élève à l'école. Le bot principal ne change que si les preuves sont solides, et c'est toi qui décides."]
     return "\n".join(L) + "\n"
 

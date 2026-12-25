@@ -32,7 +32,7 @@ def cause(x):
     """Explication probable d'un trade fermé, tirée de ce que le cours a vraiment fait : (titre, phrase)."""
     r, m = x.get("r"), x.get("mieux"); haut = "monté" if x["qte"] > 0 else "descendu"
     if r is None or m is None: return "Trade ancien", "Ce trade a commencé avant le carnet : le détail n'a pas été enregistré."
-    if "arrêt complet" in x["raison"]: return "Arrêt complet", "Le capital avait perdu 10 % depuis son plus haut : tout a été fermé pour limiter la casse."
+    if "arrêt complet" in x["raison"]: return "Arrêt complet", "Le capital avait atteint la perte maximale prévue depuis son plus haut : tout a été fermé pour limiter la casse."
     if "bouton" in x["raison"]: return "Fermé par toi", "Tu as appuyé sur Stop. Ce résultat ne dit rien sur la stratégie."
     if "actualité" in x["raison"]: return "Réduit à cause de l'actualité", "Une crise a fait monter le risque mondial : le pari a été allégé par prudence."
     if x["gain"] > 0:

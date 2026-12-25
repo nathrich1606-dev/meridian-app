@@ -51,6 +51,7 @@ class Regles:
     ecl_memoire: int = 0         # apprend de ses N derniers éclaireurs semblables ; 0 : n'apprend pas
     ecl_plus: float = 1.5        # mise multipliée s'ils ont gagné en moyenne
     ecl_moins: float = 0.5       # et s'ils ont perdu
+    arret: float = ARRET         # arrêt complet à cette perte depuis le plus haut
     mise_plus: float = 1.0       # part de la mise normale sur les cryptos ajoutées, plus agitées
     casse: int = 2               # un pari principal à la baisse est fermé quand le cours repasse au-dessus de tant de tendances
     def part(self, s): return 1.0 if s in SYMS else self.mise_plus
@@ -58,8 +59,10 @@ class Regles:
 
 NORMAL = Regles()                             # à la hausse seulement
 PRUDENT = Regles(baisse=0.5, aligne=True)     # l'ancien bot, jusqu'à la version 15 : aussi à la baisse, demi-mise, si la baisse est installée
-# Le bot principal : le même, plus des éclaireurs, et une sortie plus rapide des paris à la baisse. Réglages choisis en voyant les deux périodes, avant et après 2023 : le test ne prouve rien, voir outils/test_eclaireurs.py
-PRINCIPAL = replace(PRUDENT, eclaireur=0.4, ecl_n=24, ecl_marge=3.0, ecl_stop=2.5, ecl_memoire=12, ecl_plus=1.0, ecl_moins=0.5, casse=1, mise_plus=0.2)
+# Mises normales : le même, plus des éclaireurs, et une sortie plus rapide des paris à la baisse. Réglages choisis en voyant les deux périodes, avant et après 2023 : le test ne prouve rien, voir outils/test_eclaireurs.py
+NORMALE = replace(PRUDENT, eclaireur=0.4, ecl_n=24, ecl_marge=3.0, ecl_stop=2.5, ecl_memoire=12, ecl_plus=1.0, ecl_moins=0.5, casse=1, mise_plus=0.2)
+# Le bot principal depuis la version 17, en argent fictif : mêmes règles, mises doublées, arrêt complet à -20 %. Choix de l'utilisateur.
+PRINCIPAL = replace(NORMALE, risque=2 * RISQUE, arret=0.20)
 SANS_BAISSE = replace(PRINCIPAL, baisse=0.0, ecl_baisse=False)     # quand tu refuses les paris à la baisse
 
 class Indicateurs:
@@ -115,6 +118,7 @@ class Portefeuille:
     crise: bool = False                          # anciennes sauvegardes
     crises: dict = field(default_factory=dict)   # sym -> crise en cours
     repos_ecl: dict = field(default_factory=dict)   # sym -> même chose, pour les éclaireurs
+    arret: float = ARRET                           # perte maximale depuis le plus haut avant l'arrêt complet
     trades: list = field(default_factory=list)
     ordres: list = field(default_factory=list)
 
@@ -196,8 +200,8 @@ class Portefeuille:
             else: self.repos[s] = t + REPOS * BARRE
             vendu = True
         self.sommet = max(self.sommet, self.valeur())
-        if self.etat == "actif" and self.baisse() >= ARRET:
-            self.tout_vendre(t, "arrêt complet : -10 % depuis le plus haut")
+        if self.etat == "actif" and self.baisse() >= self.arret:
+            self.tout_vendre(t, f"arrêt complet : -{self.arret * 100:.0f} % depuis le plus haut")
             self.etat, vendu = "arret", True
         return vendu
 
@@ -205,7 +209,7 @@ class Portefeuille:
         """À la clôture d'une bougie. Renvoie (action, explication).
         cours : prix réel du moment en direct (le signal vient de la clôture, l'ordre part au cours actuel)."""
         prix, p = cours or ind.c[-1], self.pos.get(s)
-        if self.etat == "arret": return "ARRÊT", "Le bot a perdu 10 % depuis son plus haut. Il attend ta décision."
+        if self.etat == "arret": return "ARRÊT", f"Le bot a perdu {self.arret * 100:.0f} % depuis son plus haut. Il attend ta décision."
         if self.etat == "pause": return "PAUSE", "Tu as mis le bot en pause."
         if not ind.pret: return "ATTENDRE", "Pas encore assez d'historique (100 jours nécessaires)."
         sc = ind.score

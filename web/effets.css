@@ -70,3 +70,5 @@ nav a{white-space:nowrap}#g-r li{grid-template-columns:110px minmax(0,1fr)}@medi
 .ciel{height:calc(100vh/var(--z));position:relative}.fx .ciel{height:calc(165vh/var(--z))}.ciel canvas{display:block;position:sticky;top:0;width:100%;height:calc(100vh/var(--z));touch-action:pan-y;cursor:grab;mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent)}.ciel canvas:active{cursor:grabbing}#trou canvas{mask-image:linear-gradient(transparent,#000 16%)}.sans-globe .ciel{display:none}
 /* ce que le bot attend, prix à l'appui */
 .plan{list-style:none;margin:0 0 14px;padding:0;font-size:15px}.plan li{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:14px;padding:8px 0;border-top:1px solid var(--line)}.plan span{color:var(--mut)}.plan b{white-space:nowrap;min-width:0;text-align:right}
+/* la veille entre deux décisions */
+.ve{list-style:none;margin:18px 0 0;padding:0}.ve li{display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr);gap:4px 24px;padding:12px 0;border-top:1px solid var(--line)}.ve b{font-weight:600}.ve span{color:var(--mut);max-width:70ch}.seg{flex-wrap:wrap}@media(max-width:760px){.ve li{grid-template-columns:minmax(0,1fr)}}

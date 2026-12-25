@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from bot import historique as H
-from bot.strategie import MARCHES, PRINCIPAL, PRUDENT, SYMS
+from bot.strategie import MARCHES, NORMALE, PRINCIPAL, PRUDENT, SYMS
 TOUT = MARCHES["tout"]
 COUPE = int(dt.datetime(2023, 1, 1, tzinfo=dt.UTC).timestamp())
 def init():
@@ -16,8 +16,8 @@ def un(a):
     return dict(H.mesures(c), par_mois=len(pf.trades) / mois, eclaireurs=len(e), gain_eclaireurs=sum(e))
 def main():
     base = replace(PRUDENT, casse=1, eclaireur=.3); grille = [replace(base, ecl_n=n, ecl_marge=m, ecl_stop=s) for n in (24, 30, 42, 60, 120) for m in (.5, 1.5, 2, 2.5, 3) for s in (2, 2.5, 3, 5)]
-    noms = {"Avant : prudent": PRUDENT, "Sortie plus rapide des paris à la baisse": replace(PRUDENT, casse=1), "Avec éclaireurs": replace(PRINCIPAL, ecl_memoire=0), "Avec éclaireurs qui apprennent": PRINCIPAL}
-    plus = {"3 cryptos en plus, mises entières": replace(PRINCIPAL, mise_plus=1.0), "3 cryptos en plus, petites mises (choisi)": PRINCIPAL}
+    noms = {"Avant : prudent": PRUDENT, "Sortie plus rapide des paris à la baisse": replace(PRUDENT, casse=1), "Avec éclaireurs": replace(NORMALE, ecl_memoire=0), "Avec éclaireurs qui apprennent": NORMALE}
+    plus = {"3 cryptos en plus, mises entières": replace(NORMALE, mise_plus=1.0), "3 cryptos en plus, petites mises (version 16)": NORMALE, "Mises doublées, arrêt à 20 % (choisi)": PRINCIPAL}
     L = [(r, a, SYMS) for r in [*noms.values(), *grille] for a in (True, False)] + [(r, a, TOUT) for r in plus.values() for a in (True, False)]
     with ProcessPoolExecutor(4, initializer=init) as ex: R = dict(zip(L, ex.map(un, L, chunksize=4)))
     m = max(grille, key=lambda r: R[r, True, SYMS]["sharpe"]); print("meilleur avant 2023 :", m.ecl_n, m.ecl_marge, m.ecl_stop, R[m, True, SYMS], R[m, False, SYMS])

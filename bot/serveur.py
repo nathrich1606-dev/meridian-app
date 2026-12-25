@@ -116,6 +116,9 @@ def cree(bot, port, cle=None, adresse="0.0.0.0", relance=lambda: os._exit(maj.RE
             elif self.path == "/api/baisse":
                 if not isinstance(d, dict) or not isinstance(d.get("oui"), bool): return self.envoie(400, b"{}")
                 bot.parier_baisse(d["oui"])
+            elif self.path == "/api/mises":
+                if not isinstance(d, dict) or not isinstance(d.get("doubles"), bool): return self.envoie(400, b"{}")
+                if not bot.doubler(d["doubles"]): return self.envoie(200, json.dumps({**bot.etat(), "ici": self.ici(), "refus": True}).encode())
             elif self.path == "/api/repartir":
                 try: cap = float(d["capital"]); assert 100 <= cap <= 1e6
                 except Exception: return self.envoie(400, b'{"erreur":"capital entre 100 et 1 000 000"}')

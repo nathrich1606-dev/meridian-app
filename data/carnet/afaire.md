@@ -11,11 +11,13 @@ Claude met cette page à jour à chaque version. Tu peux ajouter tes idées en b
 ## Pour Claude
 - Lire les résultats en direct et corriger ce qui doit l'être.
 - Comparer le bot avec l'élève Prudent (les anciennes règles) : si trader plus ne rapporte pas mieux après quelques mois, revenir en arrière.
+- Comparer les mises doublées avec l'élève Mises normales. Avant de mettre ton argent, reparler de la taille des mises.
+- Regarder combien de seuils franchis en avance ont tenu : c'est ce qui dit s'il faut continuer d'attendre la fin de la bougie.
 - Suivre l'élève Mixte pendant plusieurs mois, puis te dire si la part gardée vaut le risque en plus.
 - Après 30 paris terminés en direct : comparer les gagnés et les perdus selon le dollar et les taux.
 - Arrêter la copie de secours sur GitHub après une à deux semaines sans problème sur le PC.
 
 ## Avant de mettre ton propre argent
-- Attendre le feu vert de la page « Le bot » : 6 mois en direct, 30 trades terminés, moins de 10 % de chute, et un résultat aussi bon que prévu.
+- Attendre le feu vert de la page « Le bot » : 6 mois en direct, 30 trades terminés, moins de 20 % de chute, et un résultat aussi bon que prévu.
 - Choisir une plateforme autorisée, avec un compte à ton nom. Elles demandent en général d'être majeur.
 - Commencer petit, et n'augmenter que si les résultats suivent.

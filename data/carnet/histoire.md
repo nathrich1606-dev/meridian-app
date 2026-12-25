@@ -7,7 +7,7 @@ Ce que nous avons construit, et pourquoi. Claude complète cette page à chaque 
 ## Ce que tu veux
 - Un bot qui analyse les marchés et l'actualité, avec de l'argent fictif d'abord. Ton argent viendra ensuite, en petites sommes, seulement si les résultats sont là.
 - Une belle application, dont tu peux être fier.
-- Le même niveau de risque, même quand on ajoute des choses.
+- Un risque choisi par toi. Le 26 décembre, tu l'as doublé, en argent fictif.
 - Un bot actif, qui ouvre plus de paris et comprend pourquoi, sur plus de monnaies.
 - Regarder le présent et l'avenir, pas seulement le passé.
 
@@ -36,16 +36,19 @@ Ce que nous avons construit, et pourquoi. Claude complète cette page à chaque 
 - **Solana, BNB et XRP** arrivent, avec de petites mises.
 - **Ce que dit le test, sans l'embellir :** environ 20 trades par mois au lieu de 3 ou 4, +72 % depuis 2023 contre +61 % avant, avec une pire chute de 9,4 % au lieu de 8,6 %. C'est tout près de la limite de 10 %. J'ai choisi ces réglages en voyant déjà les résultats : l'écart ne prouve pas un progrès. 7 trades sur 10 perdent un peu.
 - **L'élève Prudent** garde les anciennes règles. Il dira si trader plus rapporte vraiment.
+- **Version 17 : mises doublées et travail en continu.** Tu voulais que le bot rattrape « acheter et garder ». Il investissait trop peu : les mises sont doublées, et l'arrêt complet passe de 10 % à 20 %. Un bouton permet de revenir en arrière.
+- **Ce que dit le test :** +124 % depuis 2023, contre +98 % en gardant. Pire chute : 18 %, contre 59 % en gardant. C'est le passé, pas une promesse, et les réglages ont été choisis en le connaissant.
+- **Entre deux décisions, je travaille encore** : graphiques, infos et paris relus toutes les 5 minutes.
 
 ## Avec 10 $ par jour
-- Sur un an, tu verses 3 650 $. Dans le cas du milieu, le bot en fait environ 3 870 $. Une fois sur dix, il ne rapporte presque rien. Le pire départ perd 1 %.
+- Sur un an, tu verses 3 650 $. Dans le cas du milieu, le bot en fait environ 4 040 $ avec les mises doublées. Une fois sur dix, il ne rapporte presque rien. Le pire départ perd 3 %.
 - Acheter sans rien faire donne environ 4 330 $ au milieu, mais perd dans 28 % des départs, et jusqu'à 51 %.
 - Au début, c'est surtout la somme versée qui compte, pas les réglages.
 
 ## Le bot ou garder ?
-Dans le test, 10 000 $ deviennent 33 201 $ avec le bot, et 43 227 $ en achetant sans rien faire. C'est sur 9 ans, de fin 2017 à fin 2026.
-- **Garder a rapporté plus**, mais avec une chute de 88 % : en 2018, 22 910 $ sont devenus 2 869 $ en 11 mois.
-- **Tout dépend du jour de départ.** Depuis début 2024 : bot +40 %, garder −17 %. Depuis début 2019 : bot +143 %, garder +965 %.
+Dans le test, 10 000 $ deviennent 80 867 $ avec le bot et ses mises doublées (33 201 $ avec les mises normales), et 43 163 $ en achetant sans rien faire. C'est sur 9 ans, de fin 2017 à fin 2026.
+- **Garder a rapporté plus que les mises normales**, mais avec une chute de 88 % : en 2018, 22 910 $ sont devenus 2 869 $ en 11 mois.
+- **Tout dépend du jour de départ.** Avec les mises normales, départ en 2024 : bot +35 %, garder +17 %. Départ en 2019 : bot +209 %, garder +1 076 %.
 - **Notre réponse : l'élève Mixte.** Il garde 20 % en or, Bitcoin et Ethereum, et confie 80 % au bot. Il fait ses preuves à l'école, en argent fictif.
 - **Le rééquilibrage se fait seulement au besoin**, quand la part gardée sort de la zone 15 % à 25 %. Choisi sur les années avant 2023 : mieux qu'une date fixe tous les 3 mois. Depuis 2023, les deux se valent.
 - **Son test depuis 2023 :** +77 % et 11 % de pire chute, contre +61 % et 8,6 % pour le bot seul, avec les règles de la version 8.

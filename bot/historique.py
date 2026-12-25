@@ -27,6 +27,7 @@ def simule(depuis=None, trace=None, jusqua=None, donnees=None, syms=SYMS, regles
     fins = {s: max(donnees[s]) for s in syms}
     ind = {s: Indicateurs(regles.marge_de(s), regles.moyennes) for s in syms}
     pf, courbe, hold, qh, arrets, t_arret, expo = Portefeuille(**dict.fromkeys(("depart", "cash", "sommet"), float(depot or 10000))), [], [], None, [], 0, []
+    pf.arret = regles.arret
     for t in sorted(set().union(*(donnees[s] for s in syms))):
         fin = t + BARRE
         if jusqua and fin > jusqua: break

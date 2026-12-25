@@ -59,7 +59,7 @@ def retenir(pf_trades, ordres_, coupe, dec):
 def page_jour(bot, j, info, titre, debut, fin):
     dec = [x for x in bot.journal if cle(x["t"]) == j]; o = [x for x in bot.pf.ordres if cle(x["t"]) == j]; tr = [x for x in bot.pf.trades if cle(x["t1"]) == j]
     a, b = capital(bot, debut), capital(bot, fin); L = ["---", "tags: [journal]", f"date: {j}", f"capital: {b:.2f}", "---", f"# {long(j).capitalize()}", "", f"[[Accueil]] · [[{sem(j)}]]", "", "## En bref",
-        f"- Capital : {usd(b)}, soit {signe(b - a)} ({pct(b / a - 1)}) sur la journée. Argent fictif.", f"- {pl(len(o), 'ordre')}, {pl(len(tr), 'trade')} terminé{'s' if len(tr) > 1 else ''}.", "", "## Ce que j'ai décidé", *table(dec), "", "## Mes ordres", *ordres(o), "", "## Trades terminés", *fermes(tr, titre), "", "## Le monde ce jour-là"]
+        f"- Capital : {usd(b)}, soit {signe(b - a)} ({pct(b / a - 1)}) sur la journée. Argent fictif.", f"- {pl(len(o), 'ordre')}, {pl(len(tr), 'trade')} terminé{'s' if len(tr) > 1 else ''}.", "", "## Ce que j'ai décidé", *table(dec), "", "## Mes ordres", *ordres(o), "", "## Trades terminés", *fermes(tr, titre), "", "## Ce que j'ai remarqué entre deux décisions", *([f"- {date(x['t']):%Hh%M}, {nom(x['sym'])} : {x['texte']}" for x in bot.veille.d["fil"] if cle(x["t"]) == j][-40:] or ["Rien de notable."]), "", "## Le monde ce jour-là"]
     if info.get("rmax") is None: L.append("L'actualité de ce jour n'a pas été enregistrée.")
     else:
         L.append(f"- Risque mondial : entre {info['rmin']} et {info['rmax']} sur 100." + (" Au-dessus de 45, je divise mes mises par deux." if info["rmax"] >= 45 else ""))
@@ -103,13 +103,14 @@ def page_ecole(bot):
 def page_claude(bot, version, titre, remarques):
     pf = bot.pf; t = max(bot.derniere.values()); c = capital(bot, t); sept = [x for x in bot.journal if x["t"] > t - 7 * 86400]
     L = ["# Pour Claude", "", "[[Accueil]]", "", "Claude ne voit pas ton PC. Copie toute cette page dans la conversation : elle résume ce qu'il doit savoir. Elle ne contient ni clé ni mot de passe.", "", "## Situation", f"- Version {version}, essai commencé le {date(bot.debut):%d/%m/%Y}." if bot.debut else f"- Version {version}.",
-         f"- Marchés : {', '.join(nom(s) for s in bot.syms)}. Paris à la baisse : {'oui' if bot.baisse else 'non'}. État : {pf.etat}.", f"- Capital au {date(t):%d/%m/%Y à %Hh} : {usd(c)} ({pct(c / pf.depart - 1)} depuis le début). Pire chute : {nb(bot.pire * 100, 1)} %.", f"- Coupures sur 7 jours : {duree(coupures(bot, t - 7 * 86400, t))}.", "", "## Paris ouverts"]
+         f"- Marchés : {', '.join(nom(s) for s in bot.syms)}. Paris à la baisse : {'oui' if bot.baisse else 'non'}. Mises : {'doublées, arrêt à 20 %' if bot.doubles else 'normales, arrêt à 10 %'}. État : {pf.etat}.", f"- Capital au {date(t):%d/%m/%Y à %Hh} : {usd(c)} ({pct(c / pf.depart - 1)} depuis le début). Pire chute : {nb(bot.pire * 100, 1)} %.", f"- Coupures sur 7 jours : {duree(coupures(bot, t - 7 * 86400, t))}.", "", "## Paris ouverts"]
     L += [f"- {titre(s, p, p['t'])} : entrée {usd(p['entree'])}, stop {usd(p['stop'])}, mise {usd(abs(p['cout']))}." for s, p in pf.pos.items()] or ["Aucun."]
     f = feuvert.feu(bot); L += ["", "## Feu vert pour le réel", f"**{f['titre']}.** {f['texte']}"] + [f"- {'Rempli' if ok else 'À mesurer' if ok is None else 'Pas encore'} : {a}" for a, ok, _ in f["points"]]
     if bot.eco: L += ["", "## L'économie", *[f"- {x['nom']} : {economie.texte(x)} (au {dt.date.fromisoformat(x['jour']):%d/%m})." for x in bot.eco["lignes"]]]
     L += ["", "## Trades terminés (40 derniers)"] + ([f"- {titre(x['sym'], x, x['t0'])} : {signe(x['gain'])}, {memoire.nb(x['r']) if x.get('r') is not None else '?'} fois le risque, {memoire.cause(x)[0].lower()}." for x in pf.trades[-40:]] or ["Aucun."])
     L += ["", "## Décisions des 7 derniers jours"]
     for s in dict.fromkeys(x["sym"] for x in sept): L += [f"- {nom(s)}, {date(a['t']):%d/%m %Hh} à {date(b['t']):%d/%m %Hh} : {b['action'].lower()}." for a, b in suites([dict(x, raison="") for x in sept if x["sym"] == s])]
+    k, n = bot.veille.d["bilan"]; L += ["", "## Veille entre deux décisions", f"- {n} seuils franchis avant la fin d'une bougie, dont {k} ont tenu. {bot.veille.d['tours']} analyses faites.", *[f"- {date(x['t']):%d/%m %Hh%M}, {nom(x['sym'])} : {x['texte']}" for x in bot.veille.d["fil"][-15:]]]
     L += ["", "## École", *[f"- {ELEVES[k][0]} : {pl(sum(not x['partiel'] for x in e.pf.trades), 'trade')}, {pct(valeur_eleve(bot, e))}" + (f", {pl(len(e.eq), 'rééquilibrage')}" if e.part else "") + "." for k, e in bot.ecole.eleves.items()]]
     return "\n".join(L + ["", "## Ce que tu as écrit dans tes notes", *(remarques or ["Rien pour l'instant."])]) + "\n"
 

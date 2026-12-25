@@ -48,7 +48,7 @@ Pour agir sur le bot : onglet Actions, « Meridian », « Run workflow », puis 
 Sur la page « Le bot » : or seul, or et 5 cryptos (réglage de départ, jusqu'à 6 paris à la fois), ou 5 cryptos. Si tu changes, une position déjà ouverte reste surveillée jusqu'à sa vente. L'or est suivi par PAX Gold (PAXG), un jeton adossé à une once d'or.
 
 ## L'école
-Treize élèves tradent en même temps que le bot principal, chacun avec 10 000 $ fictifs et sa stratégie, jusqu'à 10 marchés à la fois. L'un utilise un levier, un autre mise plus sur Solana, un autre garde les règles prudentes d'avant, un autre ne parie qu'à la hausse. Ils tournent tant que Meridian est lancé. Aucun n'est promu tout seul. `python3 outils/entrainement.py` refait tout l'entraînement sur le passé (il télécharge les données la première fois).
+Quatorze élèves tradent en même temps que le bot principal, chacun avec 10 000 $ fictifs et sa stratégie, jusqu'à 10 marchés à la fois. L'un utilise un levier, un autre mise plus sur Solana, un autre garde les règles prudentes d'avant, un autre ne parie qu'à la hausse. Ils tournent tant que Meridian est lancé. Aucun n'est promu tout seul. `python3 outils/entrainement.py` refait tout l'entraînement sur le passé (il télécharge les données la première fois).
 
 ## De petites sommes, et le feu vert
 Sur la page « Le bot », le simulateur rejoue un versement chaque jour, à partir de chaque mois depuis 2018, frais et montant minimum compris. `python3 outils/reel.py` refait le calcul. Le feu passe au vert quand 6 conditions sont remplies en direct, dont un résultat aussi bon que prévu par le test. Il conseille seulement : le programme ne peut passer aucun ordre réel.
@@ -74,10 +74,12 @@ Le bot lit toutes les 6 heures le dollar, le taux américain à 2 ans, le taux r
 ## Les règles
 - Paris à la baisse : si le cours est sous ses 3 moyennes et que celles-ci sont dans l'ordre d'une baisse, il parie sur la baisse avec une demi-mise (0,5 % de risque). Il ferme le pari dès que le cours repasse au-dessus d'une des 3 moyennes. Le stop descend avec le cours. Un bouton sur la page « Le bot » coupe ces paris. Coût d'emprunt compté : 0,01 % toutes les 8 h.
 - Éclaireurs : quand les 3 tendances ne sont pas d'accord, le bot fait un petit pari (0,4 % de risque au plus) si le cours s'écarte nettement de sa moyenne de 4 jours. Stop proche, sortie dès que le mouvement se retourne, 12 heures de repos après un stop. Il relit ses 12 derniers éclaireurs du même genre et divise la mise par deux s'ils ont perdu.
-- Solana, BNB et XRP : mêmes règles, avec un cinquième de la mise. Avec les 6 marchés ouverts en même temps, la perte prévue reste sous 3,6 % du capital.
+- Solana, BNB et XRP : mêmes règles, avec un cinquième de la mise. Avec les 6 marchés ouverts en même temps, la perte prévue reste sous 3,6 % du capital (7,2 % avec les mises doublées).
+- Entre deux décisions, le bot relit toutes les 5 minutes les graphiques d'une heure, les infos, ses paris et ses seuils, et écrit ce qu'il remarque dans « Au travail en ce moment ». Il n'ouvre rien avant la fin de la bougie : dans le test, ouvrir dès que le seuil est franchi donne +18 % au lieu de +124 % depuis 2023 (`python3 outils/test_attendre.py`).
+- Mises doublées (réglage de départ) : arrêt complet à −20 %. Mises normales : arrêt à −10 %. Le bouton est sur la page « Le bot ».
 - Une décision toutes les 4 heures. Il achète si le cours est au-dessus de ses moyennes de 20, 50 et 100 jours, et vend s'il n'est plus au-dessus que d'une seule.
-- Chaque trade vise à risquer au plus 1 % du capital. Un stop suit la hausse. Un saut brutal du cours peut faire perdre plus.
-- À -10 % depuis le plus haut : tout est vendu, le bot attend ta décision.
+- Chaque trade vise à risquer au plus 2 % du capital (1 % avec les mises normales). Les pourcentages de risque donnés plus haut sont ceux des mises normales. Un stop suit la hausse. Un saut brutal du cours peut faire perdre plus.
+- À -20 % depuis le plus haut (-10 % avec les mises normales) : tout est vendu, le bot attend ta décision.
 - Pour l'or, il attend un franchissement plus net des moyennes, et seule l'actualité économique compte.
 - Actualité : des mots-clés donnent un risque de 0 à 100. Dès 45, mises divisées par deux. Dès 75, positions réduites de moitié et plus aucun achat. Sans actualité, le bot fait comme à 45. Cette méthode est simple : elle peut mal comprendre un titre.
 

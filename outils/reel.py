@@ -4,7 +4,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from bot import historique as H
-from bot.strategie import MARCHES, PRINCIPAL, SANS_BAISSE
+from bot.strategie import MARCHES, NORMALE, PRINCIPAL, SANS_BAISSE
 TOUT = MARCHES["tout"]
 MISES, DUREES, MODES = (5, 10, 20, 50), (365, 1095), dict(deux=PRINCIPAL, hausse=SANS_BAISSE)
 def init():
@@ -29,7 +29,7 @@ def fourchette(c):
 def main():
     init(); fin = max(D["BTCUSDT"]); L = [int(dt.datetime(y, m, 1, tzinfo=dt.UTC).timestamp()) for y in range(2018, 2027) for m in range(1, 13)]; L = [t for t in L if t + DUREES[0] * 86400 <= fin]
     with ProcessPoolExecutor(4, initializer=init) as ex: R = list(ex.map(un, [(m, k, t) for m in MISES for k in MODES for t in L], chunksize=4))
-    out = dict(departs=[L[0], L[-1]], cas={}, fourchette=fourchette(H.simule(donnees=D, syms=TOUT, regles=PRINCIPAL)[1]))
+    out = dict(departs=[L[0], L[-1]], cas={}, fourchette=fourchette(H.simule(donnees=D, syms=TOUT, regles=PRINCIPAL)[1]), fourchette_normale=fourchette(H.simule(donnees=D, syms=TOUT, regles=NORMALE)[1]))
     for m in MISES:
         for k in MODES:
             for n in DUREES:

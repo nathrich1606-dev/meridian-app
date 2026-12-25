@@ -52,7 +52,7 @@ def alertes(bot, n_ordres, n_trades, etat_avant, relance="Pour le relancer : ong
         else:
             t = next(ventes); L.append(f"**{'Vente' if o['sens'] == 'vente' else 'Fin du pari à la baisse'}{' de la moitié' if t['partiel'] else ''} : {nom(o['sym'])}** à {usd(o['prix'])}. Résultat : {signe(t['gain'])} ({pct(t['pct'])}). Raison : {o['raison']}.")
     if pf.etat != etat_avant:
-        L.append({"arret": "**Arrêt complet.** Le bot a perdu 10 % depuis son plus haut. Il a tout vendu et attend ta décision. " + relance,
+        L.append({"arret": f"**Arrêt complet.** Le bot a perdu {pf.arret * 100:.0f} % depuis son plus haut. Il a tout vendu et attend ta décision. " + relance,
                   "pause": "**Le bot est en pause**, comme tu l'as demandé.", "actif": "**Le bot est relancé.**"}[pf.etat])
     if bot.alerte and sauvegarde: L.append(f"**Sauvegarde :** {bot.alerte}")
     return L

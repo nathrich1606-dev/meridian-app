@@ -3,9 +3,9 @@ import json, math, os, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
-from . import actualite, calendrier, economie, feuvert, marche, memoire
+from . import actualite, calendrier, economie, feuvert, marche, memoire, veille
 from .ecole import Ecole
-from .strategie import AJOUTS, BARRE, FRAIS, GLISSE, MARCHES, MARGES, OR, PRINCIPAL, SANS_BAISSE, SYMS, Indicateurs, Portefeuille
+from .strategie import AJOUTS, BARRE, FRAIS, GLISSE, MARCHES, MARGES, NORMALE, OR, PRINCIPAL, SYMS, Indicateurs, Portefeuille
 
 SAUT = 0.08        # un écart de 8 % entre deux lectures doit être confirmé
 ABSENCE = 300      # au-delà de 5 min sans lecture, le bot était absent
@@ -14,7 +14,7 @@ FICHIER = Path(__file__).resolve().parent.parent / "data" / "portefeuille.json"
 class Bot:
     def __init__(self, fichier=FICHIER, marche=marche, collecte=actualite.collecte, horloge=time.time, marches="tout", chiffres=economie.lit):
         self.chiffres, self.eco = chiffres, None
-        self.marches, self.absence, self.baisse = marches, ABSENCE, True
+        self.marches, self.absence, self.baisse, self.doubles = marches, ABSENCE, True, True
         self.f, self.marche, self.collecte, self.h = Path(fichier), marche, collecte, horloge
         self.verrou = threading.RLock()
         self.actu = dict(t=0, risque=None, risque_or=None, parts={}, peur=None, sources_ok=[], sources_ko=[], articles=[])
@@ -24,6 +24,7 @@ class Bot:
         self.alerte = None
         self.charge()
         self.battement, self.alertes, self.souvenirs = time.monotonic(), None, memoire.anciens()
+        self.veille = veille.Veille(self)
         self.ecole = Ecole(self.f.with_name("ecole-" + self.f.name), marche)
 
     def charge(self):
@@ -40,20 +41,20 @@ class Bot:
             self.pf = pf; self.derniere, self.courbe, self.ref, self.debut, self.journal = autres
             self.actif_s, self.absences, self.vu, self.pire = d.get("actif_s", 0), d.get("absences", []), d.get("vu"), d.get("pire", 0)
             if d.get("marches") in MARCHES and d.get("v", 1) >= 2: self.marches = d["marches"]   # v1 : passage à 3 marchés
-            self.baisse = bool(d.get("baisse", True))
+            self.baisse, self.doubles = bool(d.get("baisse", True)), bool(d.get("doubles", True)); self.pf.arret = self.regles.arret
             if self.alerte: self.alerte += " La copie de secours a pris le relais."
             return
         if self.alerte: self.alerte += " Aucune copie lisible : le bot repart de zéro, l'ancien fichier est conservé."
 
     def neuf(self, capital=10000.0):
-        self.pf = Portefeuille(depart=capital, cash=capital, sommet=capital)
+        self.pf = Portefeuille(depart=capital, cash=capital, sommet=capital, arret=self.regles.arret)
         self.derniere, self.courbe, self.ref, self.debut, self.journal = {}, [], None, None, []
         self.actif_s, self.absences, self.vu, self.pire, self.suspect, self.rejets = 0, [], None, 0, None, 0
 
     def sauve(self):
         tmp = self.f.with_suffix(".tmp")
         tmp.write_text(json.dumps(dict(pf=self.pf.to_dict(), derniere=self.derniere, courbe=self.courbe, ref=self.ref, debut=self.debut, journal=self.journal,
-            actif_s=self.actif_s, absences=self.absences, vu=self.vu, pire=self.pire, marches=self.marches, baisse=self.baisse, v=2)))
+            actif_s=self.actif_s, absences=self.absences, vu=self.vu, pire=self.pire, marches=self.marches, baisse=self.baisse, doubles=self.doubles, v=2)))
         if self.f.exists():
             try: os.replace(self.f, self.f.with_suffix(".secours"))
             except OSError: pass
@@ -65,7 +66,7 @@ class Bot:
         return r if self.h() - self.actu["t"] < 3600 and r is not None else 45
 
     @property
-    def regles(self): return PRINCIPAL if self.baisse else SANS_BAISSE
+    def regles(self): r = PRINCIPAL if self.doubles else NORMALE; return r if self.baisse else replace(r, baisse=0.0, ecl_baisse=False)
     @property
     def syms(self): return MARCHES[self.marches]
     @property
@@ -178,12 +179,13 @@ class Bot:
                 if f == self._cycle: self.battement = time.monotonic()
                 try: f()
                 except Exception as e:
-                    if f != self.lire_actualite: self.erreur = str(e) if isinstance(e, ConnectionError) else f"{type(e).__name__}: {e}"
+                    if f == self._cycle: self.erreur = str(e) if isinstance(e, ConnectionError) else f"{type(e).__name__}: {e}"
                 time.sleep(pause)
         def depart():
             try: self.lire_actualite()      # l'actualité d'abord, pour que la première décision en tienne compte
             except Exception: pass
             threading.Thread(target=boucle, args=(self.lire_actualite, 300), daemon=True).start()
+            threading.Thread(target=lambda: (time.sleep(40), boucle(self.veille.passe, veille.PAUSE)), daemon=True).start()
             boucle(self._cycle, 15)
         threading.Thread(target=depart, daemon=True).start()
 
@@ -216,6 +218,11 @@ class Bot:
     def parier_baisse(self, oui):
         """Coupé : plus de nouveau pari à la baisse ; ceux déjà ouverts restent surveillés jusqu'à leur fermeture."""
         with self.verrou: self.baisse = oui; self.sauve()
+    def doubler(self, oui):
+        """Mises doublées et arrêt à -20 %, ou mises normales et arrêt à -10 %. Les paris ouverts gardent leur mise. Refusé si le nouvel arrêt fermerait tout aussitôt."""
+        with self.verrou:
+            if not oui and self.pf.etat == "actif" and self.pf.baisse() >= NORMALE.arret: return False
+            self.doubles = oui; self.pf.arret = self.regles.arret; self.sauve(); return True
     def choisir(self, marches):
         with self.verrou:
             self.marches = marches
@@ -249,5 +256,5 @@ class Bot:
             return dict(eco=self.eco, annonces=calendrier.prochaines(int(self.h()), 45)[:4], sante=self.sante(), feu=feuvert.feu(self), actif_s=self.actif_s, pire=self.pire, alerte=self.alerte, gagnants=sum(x["gain"] > 0 for x in pf.trades), gains=sum(x["gain"] for x in pf.trades),
                 nt=sum(not x["partiel"] for x in pf.trades), mode="direct", t=int(self.h()), maj=self.maj, erreur=self.erreur, etat=pf.etat, v=pf.valeur(), depart=pf.depart, sommet=pf.sommet,
                 cash=pf.cash, debut=self.debut, courbe=allege, risque=self.actu["risque"], actu={**self.actu, "articles": self.actu["articles"][:80]},
-                m={s: dict(v, plan=v["plan"] if v["pari"] == (s in pf.pos) else [], p=pf.prix.get(s), pos=pf.pos.get(s)) for s, v in self.vues.items() if s in self.visibles}, marches=self.marches, baisse=self.baisse, expo=pf.exposition() / pf.valeur(), risque_or=self.actu["risque_or"],
+                m={s: dict(v, plan=v["plan"] if v["pari"] == (s in pf.pos) else [], p=pf.prix.get(s), pos=pf.pos.get(s)) for s, v in self.vues.items() if s in self.visibles}, marches=self.marches, baisse=self.baisse, doubles=self.doubles, arret=pf.arret, veille=self.veille.etat() if self.veille.t else None, expo=pf.exposition() / pf.valeur(), risque_or=self.actu["risque_or"],
                 ordres=pf.ordres[-60:], dernier=pf.trades[-1]["gain"] if pf.trades else None, ntrades=len(pf.trades), nordres=len(pf.ordres))
