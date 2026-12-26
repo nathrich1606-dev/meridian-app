@@ -431,11 +431,18 @@ class Direct(unittest.TestCase):
         self.bot.lire_prix(); self.bot.lire_bougies(); d = Path(self.d.name) / "carnet"; c = Carnet(self.bot, d); c.tout()
         j = next(x for x in c.liste() if x.startswith("Journal/")); t = c.lit(j); self.assertIn("Parier à la baisse", t); self.assertIn("Krach Accueil img src=x ([S](https://a.fr/x))", t); self.assertNotIn("Rien (", t)
         self.assertEqual(sum(x.startswith("Marchés/") for x in c.liste()), 3); self.assertEqual(sum(x.startswith("Semaines/") for x in c.liste()), 1)
-        for n in ("Histoire de Meridian", "Comment je décide", "À faire", "L'école"): self.assertTrue(c.lit(n), n)
+        for n in ("Histoire de Meridian", "Comment je décide", "À faire", "Nos échanges", "Mon évolution", "L'école"): self.assertTrue(c.lit(n), n)
         (d / "Leçons.md").write_text(c.lit("Leçons") + "\nidée à moi", encoding="utf-8"); c.tout(); self.assertIn("- Leçons : idée à moi", c.lit("Pour Claude"))
         self.t += 3 * 86400; self.bot.actu["articles"] = []; c = Carnet(self.bot, d); c.tout(); fini = c.lit(j); self.assertIn("Krach", fini)      # relancé plus tard : rien n'est perdu
         self.bot.journal = self.bot.journal[1:]; c.tout(); self.assertEqual(c.lit(j), fini)                                                     # une page terminée ne bouge plus
         self.assertTrue(all("relu" in x for x in self.bot.journal))
+    def test_evolution(self):
+        from bot.carnet import Carnet
+        self.cycle(self.bot); b = self.bot; d = Path(self.d.name) / "carnet"; c = Carnet(b, d); c.tout(); t = c.lit("Mon évolution"); self.assertIn("Mes mises sont doublées", t); n = len(c.suivi.d["evolution"])
+        c.tout(); self.assertEqual(len(c.suivi.d["evolution"]), n)                          # rien n'a changé : rien n'est écrit
+        b.doubler(False); c = Carnet(b, d); c.tout(); self.assertEqual(len(c.suivi.d["evolution"]), n + 1); self.assertIn("Mes mises sont normales. Arrêt complet à 10 %", c.lit("Mon évolution")); self.assertIn("Mes mises sont normales", c.lit("Pour Claude"))
+        b.souvenirs = [dict(sym="BTCUSDT", qte=1, r=-1.0, ctx=dict(ecl=True)) for _ in range(12)]; x = c.suivi; x.evolue("18"); self.assertTrue(any("Bitcoin, éclaireurs à la hausse" in y["texte"] and "je mise moins" in y["texte"] for y in x.d["evolution"]))
+        for p in ("Nos échanges", "Mon évolution"): self.assertIn(f"[[{p}]]", c.lit("Accueil"))
     def test_eleve_mixte(self):
         from bot.ecole import Eleve
         from bot import mixte

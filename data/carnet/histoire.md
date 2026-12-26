@@ -39,6 +39,7 @@ Ce que nous avons construit, et pourquoi. Claude complète cette page à chaque 
 - **Version 17 : mises doublées et travail en continu.** Tu voulais que le bot rattrape « acheter et garder ». Il investissait trop peu : les mises sont doublées, et l'arrêt complet passe de 10 % à 20 %. Un bouton permet de revenir en arrière.
 - **Ce que dit le test :** +124 % depuis 2023, contre +98 % en gardant. Pire chute : 18 %, contre 59 % en gardant. C'est le passé, pas une promesse, et les réglages ont été choisis en le connaissant.
 - **Entre deux décisions, je travaille encore** : graphiques, infos et paris relus toutes les 5 minutes.
+- **Version 18 : une mémoire commune.** [[Nos échanges]] garde tes demandes et nos décisions. [[Mon évolution]] garde la date de chaque changement chez moi.
 
 ## Avec 10 $ par jour
 - Sur un an, tu verses 3 650 $. Dans le cas du milieu, le bot en fait environ 4 040 $ avec les mises doublées. Une fois sur dix, il ne rapporte presque rien. Le pire départ perd 3 %.

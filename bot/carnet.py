@@ -93,7 +93,7 @@ def accueil(bot, mm, suivre):
     L = ["# Carnet de Meridian", "", "Argent fictif. Le bot écrit ici tout seul : chaque trade, chaque gain, chaque perte, et pourquoi.", "", f"Mis à jour le {date(bot.h()):%d/%m/%Y}.", "",
          "## Paris en cours", *([l(s, p) for s, p in pf.pos.items()] or ["Aucun."]), "", "## Résultats", f"- Trades terminés : {sum(not x['partiel'] for x in pf.trades)}", f"- Profits : {signe(sum(x['gain'] for x in pf.trades if x['gain'] > 0))}", f"- Pertes : {signe(sum(x['gain'] for x in pf.trades if x['gain'] <= 0))}", "",
          "## Suivre", *suivre, "",
-         "## Mois", *([f"- [[{m}]]" for m in mm] or ["Le premier mois apparaîtra au premier trade fermé."]), "", "## Apprendre", "- [[Leçons]] : ce qui marche, ce qui ne marche pas, et les idées testées", "- [[Comment je décide]] : mes règles, dans l'ordre", "- [[L'école]] : les élèves qui essaient d'autres réglages", "", "## Le projet", "- [[Histoire de Meridian]] : ce que nous avons fait, et pourquoi", "- [[À faire]] : la suite", "- [[Pour Claude]] : la page à copier dans la conversation"]
+         "## Mois", *([f"- [[{m}]]" for m in mm] or ["Le premier mois apparaîtra au premier trade fermé."]), "", "## Apprendre", "- [[Leçons]] : ce qui marche, ce qui ne marche pas, et les idées testées", "- [[Mon évolution]] : ce qui a changé dans ma façon de trader, et quand", "- [[Comment je décide]] : mes règles, dans l'ordre", "- [[L'école]] : les élèves qui essaient d'autres réglages", "", "## Le projet", "- [[Histoire de Meridian]] : ce que nous avons fait, et pourquoi", "- [[Nos échanges]] : ce que tu as demandé, et ce qu'on a décidé avec Claude", "- [[À faire]] : la suite", "- [[Pour Claude]] : la page à copier dans la conversation"]
     return "\n".join(L) + "\n"
 
 class Carnet:
@@ -132,14 +132,14 @@ class Carnet:
                 pages["Trades/" + titre(s, x, t0)] = note(pf, s, t0, faits, self.vieux + [y for y in pf.trades if y["t1"] <= t0])
             mm = {}; [mm.setdefault(mois(x["t1"]), []).append(x) for x in pf.trades]
             for m, lot in mm.items(): pages["Mois/" + m] = bilan(m, lot)
-            pages["Leçons"] = lecons(pf, self.vieux); avant = json.dumps(self.suivi.d); self.suivi.actualite(); suivi = self.suivi.pages(titre); pages.update({k: v[0] for k, v in suivi.items()}); pages.update(journal.fixes())
+            pages["Leçons"] = lecons(pf, self.vieux); avant = json.dumps(self.suivi.d); self.suivi.actualite(); self.suivi.evolue(maj.actuelle()); pages["Mon évolution"] = self.suivi.page_evolution(); suivi = self.suivi.pages(titre); pages.update({k: v[0] for k, v in suivi.items()}); pages.update(journal.fixes())
             b, j = self.bot, sorted({journal.cle(x["t"]) for x in self.bot.journal})
             marches = [s for s in b.visibles if s in b.vues]
             for s in marches: pages["Marchés/" + nom(s)] = journal.page_marche(b, s, self.vieux, titre)
             pages["L'école"] = journal.page_ecole(b)
             suivre = [f"- Dernier jour : [[{j[-1]}]]", f"- Cette semaine : [[{journal.sem(j[-1])}]]"] if j else ["Le journal commence à la première décision."]
             pages["Accueil"] = accueil(b, list(mm)[::-1], suivre + ["- Marchés : " + " · ".join(f"[[{nom(s)}]]" for s in marches)] * bool(marches))
-            pages["Pour Claude"] = journal.page_claude(b, maj.actuelle(), titre, self.remarques()) if b.derniere else "# Pour Claude\n\n[[Accueil]]\n\nCette page se remplit à la première décision.\n"
+            pages["Pour Claude"] = journal.page_claude(b, maj.actuelle(), titre, self.remarques(), self.suivi.d["evolution"]) if b.derniere else "# Pour Claude\n\n[[Accueil]]\n\nCette page se remplit à la première décision.\n"
         for c, texte in pages.items(): self.ecrit(c, texte)
         self.suivi.ecrites(suivi)
         if json.dumps(self.suivi.d) != avant: self.suivi.sauve()

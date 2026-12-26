@@ -4,9 +4,9 @@ from pathlib import Path
 from . import economie, feuvert, memoire
 from .annonces import FRANCE, duree, nb, nom, pct, signe, usd
 from .ecole import ELEVES
-from .strategie import BARRE
+from .strategie import BARRE, MARCHES
 DATA = Path(__file__).resolve().parent.parent / "data"
-FIXES = {"Histoire de Meridian": "histoire", "Comment je décide": "methode", "À faire": "afaire"}
+FIXES = {"Histoire de Meridian": "histoire", "Comment je décide": "methode", "À faire": "afaire", "Nos échanges": "echanges"}
 JOURS = "lundi mardi mercredi jeudi vendredi samedi dimanche".split()
 MOIS = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
 GARDE = 40          # jours d'actualité gardés ; le journal des décisions en couvre 27
@@ -100,7 +100,7 @@ def page_ecole(bot):
         t = test.get(k); r = e.pf.trades; L.append(f"| {ELEVES[k][0]} | {t['desc'] if t else '–'} | {pct(t['total']) if t else '–'} | {nb(t['pire'] * 100, 1) + ' %' if t else '–'} | {sum(not x['partiel'] for x in r)} | {pct(valeur_eleve(bot, e))} |")
     return "\n".join(L) + "\n"
 
-def page_claude(bot, version, titre, remarques):
+def page_claude(bot, version, titre, remarques, evolution=()):
     pf = bot.pf; t = max(bot.derniere.values()); c = capital(bot, t); sept = [x for x in bot.journal if x["t"] > t - 7 * 86400]
     L = ["# Pour Claude", "", "[[Accueil]]", "", "Claude ne voit pas ton PC. Copie toute cette page dans la conversation : elle résume ce qu'il doit savoir. Elle ne contient ni clé ni mot de passe.", "", "## Situation", f"- Version {version}, essai commencé le {date(bot.debut):%d/%m/%Y}." if bot.debut else f"- Version {version}.",
          f"- Marchés : {', '.join(nom(s) for s in bot.syms)}. Paris à la baisse : {'oui' if bot.baisse else 'non'}. Mises : {'doublées, arrêt à 20 %' if bot.doubles else 'normales, arrêt à 10 %'}. État : {pf.etat}.", f"- Capital au {date(t):%d/%m/%Y à %Hh} : {usd(c)} ({pct(c / pf.depart - 1)} depuis le début). Pire chute : {nb(bot.pire * 100, 1)} %.", f"- Coupures sur 7 jours : {duree(coupures(bot, t - 7 * 86400, t))}.", "", "## Paris ouverts"]
@@ -110,7 +110,7 @@ def page_claude(bot, version, titre, remarques):
     L += ["", "## Trades terminés (40 derniers)"] + ([f"- {titre(x['sym'], x, x['t0'])} : {signe(x['gain'])}, {memoire.nb(x['r']) if x.get('r') is not None else '?'} fois le risque, {memoire.cause(x)[0].lower()}." for x in pf.trades[-40:]] or ["Aucun."])
     L += ["", "## Décisions des 7 derniers jours"]
     for s in dict.fromkeys(x["sym"] for x in sept): L += [f"- {nom(s)}, {date(a['t']):%d/%m %Hh} à {date(b['t']):%d/%m %Hh} : {b['action'].lower()}." for a, b in suites([dict(x, raison="") for x in sept if x["sym"] == s])]
-    k, n = bot.veille.d["bilan"]; L += ["", "## Veille entre deux décisions", f"- {n} seuils franchis avant la fin d'une bougie, dont {k} ont tenu. {bot.veille.d['tours']} analyses faites.", *[f"- {date(x['t']):%d/%m %Hh%M}, {nom(x['sym'])} : {x['texte']}" for x in bot.veille.d["fil"][-15:]]]
+    k, n = bot.veille.d["bilan"]; L += ["", "## Mon évolution (15 derniers changements)", *([f"- {date(x['t']):%d/%m %Hh%M} : {x['texte']}" for x in evolution[-15:]] or ["Rien pour l'instant."])]; L += ["", "## Veille entre deux décisions", f"- {n} seuils franchis avant la fin d'une bougie, dont {k} ont tenu. {bot.veille.d['tours']} analyses faites.", *[f"- {date(x['t']):%d/%m %Hh%M}, {nom(x['sym'])} : {x['texte']}" for x in bot.veille.d["fil"][-15:]]]
     L += ["", "## École", *[f"- {ELEVES[k][0]} : {pl(sum(not x['partiel'] for x in e.pf.trades), 'trade')}, {pct(valeur_eleve(bot, e))}" + (f", {pl(len(e.eq), 'rééquilibrage')}" if e.part else "") + "." for k, e in bot.ecole.eleves.items()]]
     return "\n".join(L + ["", "## Ce que tu as écrit dans tes notes", *(remarques or ["Rien pour l'instant."])]) + "\n"
 
@@ -120,6 +120,7 @@ class Suivi:
         self.bot, self.f = bot, bot.f.with_name("carnet-" + bot.f.name)
         try: self.d = json.loads(self.f.read_text(encoding="utf-8")); self.d["jours"], self.d["pages"]
         except (OSError, ValueError, KeyError, TypeError): self.d = dict(jours={}, pages={})
+        if not isinstance(self.d.get("evolution"), list) or not isinstance(self.d.get("reglages"), dict): self.d.update(evolution=[], reglages={})
     def sauve(self):
         tmp = self.f.with_suffix(".tmp"); tmp.write_text(json.dumps(self.d, ensure_ascii=False), encoding="utf-8"); os.replace(tmp, self.f)
     def actualite(self):
@@ -134,6 +135,30 @@ class Suivi:
                 if x["pts"] > 0 and cle(x["t"]) == j: neufs.setdefault(propre(x["titre"]), dict(titre=propre(x["titre"]), source=x["source"], lien=x["lien"] if re.fullmatch(r"https://[\w./?=&%~+:@,;-]+", x["lien"]) else "", pts=x["pts"]))
             i["infos"] = sorted(neufs.values(), key=lambda x: -x["pts"])[:8]
         for k in sorted(self.d["jours"])[:-GARDE]: del self.d["jours"][k]
+    def evolue(self, version):
+        """Compare le bot à ce qu'il était la dernière fois, et note chaque changement avec sa date et sa raison."""
+        b, r = self.bot, self.bot.regles; k, n = b.veille.d["bilan"]; finis = sum(not x["partiel"] for x in b.pf.trades)
+        neuf = {"essai": b.debut, "version": version, "mises": b.doubles, "baisse": b.baisse, "marches": b.marches, "etat": b.pf.etat, "trades": finis // 10 * 10, "seuils": n // 10 * 10}
+        dit = {"essai": "Un nouvel essai commence, avec un capital remis à zéro.", "version": f"Je passe à la version {version}. Le détail est dans [[Histoire de Meridian]].",
+               "mises": "Mes mises sont " + (f"doublées. Arrêt complet à {b.pf.arret * 100:.0f} % de perte." if b.doubles else f"normales. Arrêt complet à {b.pf.arret * 100:.0f} % de perte."),
+               "baisse": "Je peux parier à la hausse et à la baisse." if b.baisse else "Je ne parie plus qu'à la hausse.", "marches": "Mes marchés : " + ", ".join(nom(s) for s in b.syms) + ".",
+               "etat": {"actif": "Je suis actif.", "pause": "Je suis en pause.", "arret": "Arrêt complet : la perte maximale est atteinte. J'attends ta décision."}.get(b.pf.etat, b.pf.etat),
+               "trades": f"{finis} trades terminés, dont {sum(x['gain'] > 0 for x in b.pf.trades if not x['partiel'])} gagnants. Ce que j'en tire est dans [[Leçons]].",
+               "seuils": f"{n} seuils franchis avant la fin d'une bougie, dont {k} ont tenu. " + ("Attendre m'évite surtout des faux départs." if 2 * k < n else "La plupart tiennent : c'est à regarder avec Claude.")}
+        for s in MARCHES["tout"]:
+            for h in (True, False):
+                f, phrase = memoire.lecon([*b.souvenirs, *b.pf.trades], s, h, r.ecl_memoire, r.ecl_plus, r.ecl_moins); c = f"lecon-{s}-{int(h)}"; neuf[c] = f
+                dit[c] = f"{nom(s)}, éclaireurs à la {'hausse' if h else 'baisse'} : " + (phrase[0].lower() + phrase[1:] if phrase else "pas assez de paris pour en tirer une leçon.")
+        avant, t = self.d["reglages"], int(b.h())
+        if neuf == avant: return
+        for c, v in neuf.items():
+            if avant.get(c) == v or (c in ("trades", "seuils") and not v) or (c not in avant and (c in ("essai", "etat") or v == 1.0 and c.startswith("lecon"))): continue
+            self.d["evolution"].append(dict(t=t, texte=dit[c]))
+        self.d["evolution"], self.d["reglages"] = self.d["evolution"][-1000:], neuf
+    def page_evolution(self):
+        L = ["# Mon évolution", "", "[[Accueil]] · [[Leçons]] · [[Nos échanges]] · [[Histoire de Meridian]]", "", "J'écris ici tout seul, à chaque fois que quelque chose change dans ma façon de trader : une leçon qui modifie mes mises, un réglage, une version. Le plus récent est en haut.", ""]
+        for j in sorted({cle(x["t"]) for x in self.d["evolution"]}, reverse=True): L += [f"## {long(j).capitalize()}", *[f"- {date(x['t']):%Hh%M} : {x['texte']}" for x in self.d["evolution"][::-1] if cle(x["t"]) == j], ""]
+        return "\n".join(L)
     def pages(self, titre):
         """{nom: (texte, empreinte)} des seules pages à écrire. Une page terminée ne change plus jamais."""
         bot, out = self.bot, {}; auj = cle(bot.h()); jours = sorted({cle(x["t"]) for x in bot.journal})
