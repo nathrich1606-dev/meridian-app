@@ -3,7 +3,7 @@ import datetime as dt, json, math, pickle, sys
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(Path(__file__).resolve().parent)]
-import telecharger_historique as T
+import telecharger_historique as T, test_court
 from bot import historique as H, strategie as S
 from bot.ecole import ELEVES, PART, PLUS
 from bot.mixte import melange
@@ -48,8 +48,9 @@ def main():
         annuel = []
         for y in range(2020, dt.date.today().year + 1):
             annuel += rend(max(R, key=lambda x: bilan(rend(x[1], 0, JOUR(y)))["sharpe"])[1], JOUR(y), JOUR(y + 1))
+        rapide = ex.submit(test_court.bilan, (COUPE,))
         E = [(e[2], e[3], COUPE) for e in ELEVES.values()] + [(TOUT, S.PRINCIPAL, COUPE)]
-        res = list(ex.map(essai, E)); res = [(*r[:4], ex.submit(mixte, PART[k]).result()) if k in PART else r for k, r in zip([*ELEVES, "principal"], res)]
+        res = list(ex.map(essai, E)); res = [(*r[:4], ex.submit(mixte, PART[k]).result()) if k in PART else r for k, r in zip([*ELEVES, "principal"], res)]; q = rapide.result(); res = [(None, None, q["trades"], q["arrets"], q) if k == "court" else r for k, r in zip([*ELEVES, "principal"], res)]
     out = dict(depuis=COUPE, essais=len(L), annuel=bilan(annuel), fixe=bilan(rend(fixe[1], JOUR(2020), 10**6)),
                eleves=[dict(id=k, nom=n, desc=d, **{c: r[4][c] for c in ("total", "pire")}, trades=r[2], arrets=r[3]) for k, (n, d), r in zip([*ELEVES, "principal"], [e[:2] for e in ELEVES.values()] + [("Bot principal", "6 marchés, grandes tendances et éclaireurs, mises doublées")], res)])
     (H.DATA / "ecole.json").write_text(json.dumps(out)); print(json.dumps(out, indent=1, ensure_ascii=False))

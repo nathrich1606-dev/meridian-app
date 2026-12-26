@@ -1,8 +1,8 @@
 """Le travail entre deux décisions : toutes les 5 minutes, relire les graphiques, l'actualité et les paris ouverts, et dire ce que ça change.
 La veille n'ouvre aucun pari : dans le test, ouvrir sans attendre la fin de la bougie de 4 h donne +18 % au lieu de +124 % depuis 2023. Les stops, eux, sont surveillés toutes les 15 secondes."""
 import datetime as dt, json, os
-from . import graphique, memoire
-from .annonces import FRANCE, nom, usd
+from . import court, graphique, memoire
+from .annonces import FRANCE, duree, nom, usd
 from .strategie import BARRE, CRISE, OR, VIGILANCE
 PAUSE, GARDE = 300, 300           # 5 minutes entre deux analyses ; 300 remarques gardées
 SUJETS = {True: ("économie",), False: ("crypto", "économie", "géopolitique")}      # ce qui compte pour l'or, puis pour les cryptos
@@ -76,9 +76,21 @@ class Veille:
             l = graphique.lire(clos); L += [[f"Graphique, {k.lower()}", x] for k, x in graphique.phrases(l)]
             if l["casse"]: self.note(s, f"{s}-casse-{clos[-1][0]}", f"Sur le graphique d'une heure, le cours vient de passer {'au-dessus' if l['casse'] > 0 else 'en dessous'} d'un niveau. Je le note, sans parier dessus : dans mes tests, ces signaux seuls font perdre.", t)
         else: L.append(["Graphique", "Je n'ai pas reçu les bougies d'une heure. Je réessaie dans 5 minutes."])
-        r = b.risque(s); frais = [a for a in b.actu["articles"] if a["pts"] > 0 and a["cat"] in SUJETS[s == OR] and a["t"] > t - 43200]; top = max(frais, key=lambda a: (a["pts"], a["t"]), default=None)
+        self.court(s, clos, c, t, L); r = b.risque(s); frais = [a for a in b.actu["articles"] if a["pts"] > 0 and a["cat"] in SUJETS[s == OR] and a["t"] > t - 43200]; top = max(frais, key=lambda a: (a["pts"], a["t"]), default=None)
         L.append(["Infos", (f"Risque de {r} sur 100 : " + ("je n'ouvre rien." if r >= CRISE else "je divise mes mises par deux." if r >= VIGILANCE else "rien qui change mes mises.")) + (f" À surveiller : « {top['titre']} » ({top['source']})." if top else "")])
         return dict(lignes=L, attention=attention)
+
+    def court(self, s, clos, c, t, L):
+        """Ce que fait le trader à court terme sur ce marché. Il a sa propre cagnotte."""
+        pf = self.bot.ecole.eleves["court"].pf; p = pf.pos.get(s)
+        for o in pf.ordres[-20:]:
+            if o["sym"] == s and o["t"] > t - 3600: self.note(s, f"{s}-court-{o['t']}-{o['sens']}", f"Court terme : {dict(achat='pari à la hausse', baisse='pari à la baisse', vente='pari fermé', rachat='pari fermé')[o['sens']]} à {usd(o['prix'])}" + (f", {o['raison']}." if o["sens"] in ("vente", "rachat") else ", car le cours sort de sa zone des 2 derniers jours."), t)
+        if pf.etat != "actif": texte = "En pause : il a perdu 10 % de sa cagnotte."
+        elif p:
+            k = 1 if p["qte"] > 0 else -1; texte = f"Pari à la {'hausse' if k > 0 else 'baisse'} ouvert depuis {duree(t - p['t'])}, à {memoire.nb((c - p['entree']) * k / p['r0'])} fois le risque. Stop à {usd(p['stop'])}."
+        elif len(clos) >= court.TENDANCE: d = court.sens(clos); texte = f"Il attend. Il pariera à la {'hausse' if d > 0 else 'baisse'} si une heure finit {'au-dessus de' if d > 0 else 'sous'} {usd(court.seuil(clos, d))}."
+        else: return
+        L.append(["Court terme, à part", texte])
 
     def etat(self):
         with self.bot.verrou: return dict(t=self.t, pause=PAUSE, prochaine=int(self.bot.h()) // BARRE * BARRE + BARRE, marches=self.marches, fil=self.d["fil"][-30:], bilan=self.d["bilan"], tours=self.d["tours"])

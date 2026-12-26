@@ -40,6 +40,7 @@ Ce que nous avons construit, et pourquoi. Claude complète cette page à chaque 
 - **Ce que dit le test :** +124 % depuis 2023, contre +98 % en gardant. Pire chute : 18 %, contre 59 % en gardant. C'est le passé, pas une promesse, et les réglages ont été choisis en le connaissant.
 - **Entre deux décisions, je travaille encore** : graphiques, infos et paris relus toutes les 5 minutes.
 - **Version 18 : une mémoire commune.** [[Nos échanges]] garde tes demandes et nos décisions. [[Mon évolution]] garde la date de chaque changement chez moi.
+- **Version 19 : des paris à court terme**, à la hausse et à la baisse, avec une cagnotte à part.
 
 ## Avec 10 $ par jour
 - Sur un an, tu verses 3 650 $. Dans le cas du milieu, le bot en fait environ 4 040 $ avec les mises doublées. Une fois sur dix, il ne rapporte presque rien. Le pire départ perd 3 %.
@@ -60,5 +61,7 @@ Dans le test, 10 000 $ deviennent 80 867 $ avec le bot et ses mises doublées (3
 - **Le levier ne crée pas de gain.** À risque égal, il ne change rien. En doublant la mise, la pire chute passe à 14 %.
 - **Réduire la mise après des pertes** baisse le plus souvent les gains, car on rate une partie des gros gagnants.
 - **Les lignes des graphiques n'aident pas le bot.** Depuis 2023 : +61 % pour lui, +47 % s'il évite les résistances, +20 % avec les cassures, −6 % avec les rebonds. Il suit déjà les bougies et les tendances, ça suffit.
+- **Le court terme est difficile.** J'ai testé 216 règles sur une heure. Parier sur le rebond quand le cours tourne en rond perd à chaque fois : les frais coûtent plus que le mouvement. La meilleure règle gagne 11 % sur 2020-2023, puis perd 14 % sur 2024-2026.
+- **Un beau résultat peut être de la chance.** Avec d'autres mises, la même règle semblait gagner 18 % sur 2024-2026. Ses pauses tombaient seulement au bon moment.
 - **Les chiffres de l'économie expliquent, mais ne prédisent pas assez.** Éviter les paris contre les taux aidait avant 2023 (+66 % contre +56 %), puis a fait moins bien depuis (+48 % contre +61 %). Je les note pour comprendre chaque pari, sans les laisser décider.
 - **Un bon test ne promet rien.** Seuls les mois en direct le diront.

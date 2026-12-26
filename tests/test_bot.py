@@ -436,6 +436,19 @@ class Direct(unittest.TestCase):
         self.t += 3 * 86400; self.bot.actu["articles"] = []; c = Carnet(self.bot, d); c.tout(); fini = c.lit(j); self.assertIn("Krach", fini)      # relancé plus tard : rien n'est perdu
         self.bot.journal = self.bot.journal[1:]; c.tout(); self.assertEqual(c.lit(j), fini)                                                     # une page terminée ne bouge plus
         self.assertTrue(all("relu" in x for x in self.bot.journal))
+    def test_court_terme(self):
+        from bot import court as K
+        h = lambda p: [(k * 3600, x, x + .5, x - .5, x) for k, x in enumerate(p)]; plat = [100 + (k % 2) * .2 for k in range(1000)]
+        for d in (1, -1):
+            pf = Portefeuille(); b = h(plat + [100 + d * 4]); pf.prix["X"] = b[-1][4]; self.assertIsNone(K.decide(pf, "X", b[:-1], 1)); K.decide(pf, "X", b, 1); p = pf.pos["X"]; self.assertEqual(p["qte"] > 0, d > 0); self.assertAlmostEqual(pf.risque_ouvert(), .005, delta=.001)
+            st = p["stop"]; b += h(plat + [100 + d * 4, 100 + d * 9])[-1:]; pf.tick("X", b[-1][4], 3601); K.decide(pf, "X", b, 3601); self.assertGreater((p["stop"] - st) * d, 0)      # le stop suit
+            K.decide(pf, "X", b, 72 * 3600 + 1); self.assertFalse(pf.pos); self.assertIn("3 jours", pf.trades[-1]["raison"]); self.assertGreater(pf.trades[-1]["gain"], 0)
+        pf = Portefeuille(etat="arret"); K.decide(pf, "X", h(plat + [104]), 1); self.assertFalse(pf.pos)
+    def test_court_terme_en_direct(self):
+        self.cycle(self.bot); b = self.bot; vieux = self.m.bougies; fin = int(self.t) // 3600 * 3600; n = len(b.pf.ordres)
+        self.m.bougies = lambda s, periode="4h": [(fin - (1000 - k) * 3600, x, x + .5, x - .5, x) for k, x in enumerate([100 + (k % 2) * .2 for k in range(999)] + [96])] if periode == "1h" else vieux(s)
+        b.ecole.eleves["court"].vus = {}; b.ecole.heures({"ETHUSDT": 96.0}, fin + 60, lambda s: 0); e = b.ecole.eleves["court"]; self.assertLess(e.pf.pos["ETHUSDT"]["qte"], 0); self.assertEqual(len(b.pf.ordres), n)
+        self.t = fin + 60; b.maj = self.t; b.veille.passe(); self.assertTrue(any(x[0].startswith("Court terme") and "baisse" in x[1] for x in b.veille.marches["ETHUSDT"]["lignes"])); self.assertTrue(any(x["texte"].startswith("Court terme : pari à la baisse") for x in b.veille.d["fil"]))
     def test_evolution(self):
         from bot.carnet import Carnet
         self.cycle(self.bot); b = self.bot; d = Path(self.d.name) / "carnet"; c = Carnet(b, d); c.tout(); t = c.lit("Mon évolution"); self.assertIn("Mes mises sont doublées", t); n = len(c.suivi.d["evolution"])

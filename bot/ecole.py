@@ -1,9 +1,9 @@
-"""L'école : quatorze élèves s'entraînent en même temps, chacun avec 10 000 $ fictifs et sa stratégie, sur les vrais cours.
+"""L'école : quinze élèves s'entraînent en même temps, chacun avec 10 000 $ fictifs et sa stratégie, sur les vrais cours.
 Ils ne touchent jamais au portefeuille principal, et aucun n'est promu automatiquement : un bon début ne prouve rien."""
 import json, math, os, threading
 from dataclasses import replace
 from pathlib import Path
-from . import memoire, mixte
+from . import court, memoire, mixte
 from .strategie import BARRE, MARCHES, NORMALE, OR, PRUDENT, SYMS, Indicateurs, Portefeuille, Regles
 
 PLUS = tuple(c + "USDT" for c in ("XRP", "BNB", "LTC", "ADA", "XLM", "TRX", "SOL"))
@@ -12,6 +12,7 @@ PAUSE_ARRET = 30 * 86400
 SAUT = 0.08
 PART = {"mixte": 0.2}         # part du capital gardée sans y toucher, à parts égales entre l'or, Bitcoin et Ethereum
 ELEVES = {
+    "court":     ("Court terme", "Des paris de quelques heures à 3 jours, à la hausse comme à la baisse, quand le cours sort de sa zone des 2 derniers jours. Petites mises : dans le test, les frais mangent plus que les gains", TOUT, court.REGLES),
     "normal":    ("Mises normales", "Le bot principal avec des mises deux fois plus petites et l'arrêt complet à 10 %. Il montre ce que coûtent et rapportent les mises doublées", TOUT, NORMALE),
     "prudent":   ("Prudent", "Le bot principal d'avant la version 16 : peu de trades, aucun éclaireur. Or, Bitcoin et Ethereum seulement. Il sert à vérifier si trader plus rapporte vraiment", SYMS, PRUDENT),
     "mixte":     ("Mixte", "20 % gardés en or, Bitcoin et Ethereum sans y toucher, 80 % gérés comme l'élève Mises normales. Rééquilibré seulement quand il y a besoin", TOUT, NORMALE),
@@ -103,7 +104,7 @@ class Ecole:
         fin = t // BARRE * BARRE
         if t - fin <= 5: return
         for s in bons:
-            retard = [k for k, e in self.eleves.items() if s in ELEVES[k][2] and e.vus.get(s) != fin]
+            retard = [k for k, e in self.eleves.items() if k != "court" and s in ELEVES[k][2] and e.vus.get(s) != fin]
             if not retard: continue
             try: clos = [x for x in self.marche.bougies(s) if x[0] + BARRE <= t]
             except Exception: continue          # un marché injoignable ne bloque pas les autres
@@ -114,6 +115,17 @@ class Ecole:
                     for x in clos: ind.ajoute(*x[1:])
                     e.pf.decide(s, ind, t, risque(s), bons[s], r, self.souvenirs); e.vus[s] = fin
                 self.sauve(t)
+
+    def heures(self, bons, t, risque):
+        """Le trader à court terme décide à la fin de chaque heure. Un marché injoignable ne bloque pas les autres."""
+        fin, e = t // court.HEURE * court.HEURE, self.eleves["court"]
+        if t - fin <= 5: return
+        for s in bons:
+            if s not in ELEVES["court"][2] or e.vus.get(s) == fin: continue
+            try: clos = [x for x in self.marche.bougies(s, "1h") if x[0] + court.HEURE <= t]
+            except Exception: continue
+            if not clos or clos[-1][0] + court.HEURE != fin or any(not (0 < x[3] <= min(x[1], x[4]) and max(x[1], x[4]) <= x[2]) for x in clos): continue
+            with self.verrou: court.decide(e.pf, s, clos, t, risque(s), bons[s]); e.vus[s] = fin; self.sauve(t)
 
     def actualite(self, risque, t):
         with self.verrou:

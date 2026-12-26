@@ -40,6 +40,11 @@ Pour les **éclaireurs**, j'apprends : je relis les 12 derniers du même marché
 
 Pour les paris principaux, je relis et je note, mais cela **ne change pas la mise** : dans le test, cette règle faisait le plus souvent baisser les gains. L'élève Mémoire, lui, l'applique en direct. S'il fait mieux pendant des mois, tu pourras décider de l'adopter.
 
+## Le court terme, à part
+- Un élève, **Court terme**, décide toutes les heures, dans les deux sens. Il ferme au bout de 3 jours au plus et risque 0,5 % par pari.
+- Il parie quand le cours sort nettement de sa zone des 2 derniers jours, dans le sens de la tendance de 40 jours.
+- Il a sa propre cagnotte fictive de 10 000 $. S'il perd, mon capital ne bouge pas.
+
 ## Pourquoi « acheter et garder » gagne parfois plus
 - Je laisse presque tout l'argent de côté : avec les mises normales, je n'investis que 21 % du capital en moyenne, 40 % avec les mises doublées. Garder en investit 100 %.
 - Quand tout monte très fort (2019, 2020, 2023), garder gagne donc plus. Quand ça tombe ou que ça hésite (2022, 2024, 2025, 2026), je fais mieux.

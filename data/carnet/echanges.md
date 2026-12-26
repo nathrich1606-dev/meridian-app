@@ -5,6 +5,11 @@
 Ce que tu as demandé, ce que Claude a répondu, et ce qui a été décidé. Claude relit cette page avant de travailler et la complète après chaque échange qui compte. Le plus récent est en haut. C'est un résumé, pas nos phrases exactes.
 
 ## 26 décembre 2026
+### Tenter des paris à court terme
+- **Ta remarque :** mes décisions sont plutôt justes face aux graphiques. Mais quand Ethereum tourne en rond depuis 3 jours, le bot peut tenter des paris courts, et parier aussi à la baisse.
+- **Réponse :** le bot parie déjà dans les deux sens, mais sur plusieurs jours : 546 paris à la baisse sur 959 dans le test depuis 2023. Ils ont perdu un peu au total, les paris à la hausse ont fait tout le gain. Le court terme perd dans presque tous les tests, à cause des frais.
+- **Décision :** version 19, un élève Court terme avec sa propre cagnotte. On juge après 100 paris.
+
 ### Tout noter dans Obsidian
 - **Ta demande :** que le bot note ce qu'il apprend et comment il évolue, et que Claude note vos échanges, pour s'y retrouver.
 - **Décision :** cette page, et la page [[Mon évolution]], remplie par le bot. Version 18.

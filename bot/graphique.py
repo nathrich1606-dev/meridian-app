@@ -52,7 +52,7 @@ def phrases(l):
     calme = abs(k["pente"]) * (CANAL - 1) < 2 * l["atr"]; place = "en haut" if c > k["fin"] + k["large"] * .5 else "en bas" if c < k["fin"] - k["large"] * .5 else "au milieu"
     out.append(["Tendance", ("Le cours fait du sur-place" if calme else f"Le cours {'monte' if v > 0 else 'descend'} d'environ {f(abs(v), 1)} %") + f" sur les {CANAL} dernières bougies. Il est {place} de son canal."])
     for nom, cle, sens in (("Support", "support", "dessous"), ("Résistance", "resistance", "dessus")):
-        n = l[cle]; out.append([nom, f"{f(n['prix'])} $, {'juste' if abs(n['prix'] / c - 1) < .002 else 'à ' + f(abs(n['prix'] / c - 1) * 100, 1) + ' %'} au-{sens}. Le cours y a fait demi-tour {n['touches']} fois." if n else f"Aucun niveau net au-{sens} : le cours sort de sa zone récente."])
+        n = l[cle]; out.append([nom, f"{f(n['prix'], 4 if n['prix'] < 10 else 2 if n['prix'] < 1000 else 0)} $, {'juste' if abs(n['prix'] / c - 1) < .002 else 'à ' + f(abs(n['prix'] / c - 1) * 100, 1) + ' %'} au-{sens}. Le cours y a fait demi-tour {n['touches']} fois." if n else f"Aucun niveau net au-{sens} : le cours sort de sa zone récente."])
     if l["figure"]: out.append(["Bougies", f"{l['figure'][0][0].upper() + l['figure'][0][1:]} : signe classique de {'hausse' if l['figure'][1] > 0 else 'baisse'}."])
     if l["casse"]: out.append(["Cassure", f"Le cours vient de passer {'au-dessus d’un' if l['casse'] > 0 else 'en dessous d’un'} niveau."])
     return out

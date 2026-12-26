@@ -13,6 +13,7 @@ Claude met cette page à jour à chaque version. Tu peux ajouter tes idées en b
 - Comparer le bot avec l'élève Prudent (les anciennes règles) : si trader plus ne rapporte pas mieux après quelques mois, revenir en arrière.
 - Comparer les mises doublées avec l'élève Mises normales. Avant de mettre ton argent, reparler de la taille des mises.
 - Regarder combien de seuils franchis en avance ont tenu : c'est ce qui dit s'il faut continuer d'attendre la fin de la bougie.
+- Regarder l'élève Court terme après 100 paris en direct. S'il gagne vraiment, lui donner une part du capital principal. Sinon, l'arrêter.
 - Suivre l'élève Mixte pendant plusieurs mois, puis te dire si la part gardée vaut le risque en plus.
 - Après 30 paris terminés en direct : comparer les gagnés et les perdus selon le dollar et les taux.
 - Arrêter la copie de secours sur GitHub après une à deux semaines sans problème sur le PC.

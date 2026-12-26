@@ -48,7 +48,9 @@ Pour agir sur le bot : onglet Actions, « Meridian », « Run workflow », puis 
 Sur la page « Le bot » : or seul, or et 5 cryptos (réglage de départ, jusqu'à 6 paris à la fois), ou 5 cryptos. Si tu changes, une position déjà ouverte reste surveillée jusqu'à sa vente. L'or est suivi par PAX Gold (PAXG), un jeton adossé à une once d'or.
 
 ## L'école
-Quatorze élèves tradent en même temps que le bot principal, chacun avec 10 000 $ fictifs et sa stratégie, jusqu'à 10 marchés à la fois. L'un utilise un levier, un autre mise plus sur Solana, un autre garde les règles prudentes d'avant, un autre ne parie qu'à la hausse. Ils tournent tant que Meridian est lancé. Aucun n'est promu tout seul. `python3 outils/entrainement.py` refait tout l'entraînement sur le passé (il télécharge les données la première fois).
+Quinze élèves tradent en même temps que le bot principal, chacun avec 10 000 $ fictifs et sa stratégie, jusqu'à 10 marchés à la fois. L'un utilise un levier, un autre mise plus sur Solana, un autre garde les règles prudentes d'avant, un autre ne parie qu'à la hausse. Ils tournent tant que Meridian est lancé. Aucun n'est promu tout seul. `python3 outils/entrainement.py` refait tout l'entraînement sur le passé (il télécharge les données la première fois).
+
+L'élève **Court terme** décide toutes les heures et garde ses paris 3 jours au plus, à la hausse comme à la baisse. C'est un essai. 216 règles à court terme ont été testées sur 2020-2023. Parier sur le rebond quand le cours tourne en rond perd dans les 108 cas. La meilleure règle, une cassure dans le sens de la tendance, gagne 11 % sur ces années, puis perd 14 % sur 2024-2026, jamais vues. `python3 outils/test_court.py` refait le test de cette règle.
 
 ## De petites sommes, et le feu vert
 Sur la page « Le bot », le simulateur rejoue un versement chaque jour, à partir de chaque mois depuis 2018, frais et montant minimum compris. `python3 outils/reel.py` refait le calcul. Le feu passe au vert quand 6 conditions sont remplies en direct, dont un résultat aussi bon que prévu par le test. Il conseille seulement : le programme ne peut passer aucun ordre réel.

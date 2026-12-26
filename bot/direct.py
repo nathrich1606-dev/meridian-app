@@ -194,7 +194,7 @@ class Bot:
         t = int(self.h()); p = {s: self.pf.prix[s] for s in SYMS}
         try: p.update(self.marche.prix_ecole())
         except Exception: pass
-        self.ecole.decisions(self.ecole.cours(p, t), t, self.risque)
+        bons = self.ecole.cours(p, t); self.ecole.decisions(bons, t, self.risque); self.ecole.heures(bons, t, self.risque)
 
     def _cycle(self):
         if not self.lire_prix(): return
